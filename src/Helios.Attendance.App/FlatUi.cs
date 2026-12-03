@@ -7,19 +7,28 @@ namespace Helios.Attendance.App;
 /// <summary>Colors, fonts and drawing helpers for the flat UI.</summary>
 internal static class FlatTheme
 {
-    public static readonly Color Canvas = C(AttendancePalette.Canvas);
+    public const int ControlRadius = 6;
+
+    public static readonly Color Canvas = C(0xF4F5F7);
     public static readonly Color Surface = C(AttendancePalette.Surface);
-    public static readonly Color Ink = C(AttendancePalette.Ink);
-    public static readonly Color Muted = C(AttendancePalette.Muted);
-    public static readonly Color Subtle = C(AttendancePalette.Subtle);
-    public static readonly Color Border = C(AttendancePalette.Border);
-    public static readonly Color BorderStrong = C(AttendancePalette.BorderStrong);
-    public static readonly Color Soft = C(AttendancePalette.Soft);
-    public static readonly Color Hover = C(AttendancePalette.Hover);
-    public static readonly Color Accent = C(AttendancePalette.Accent);
-    public static readonly Color AccentHover = C(AttendancePalette.AccentHover);
-    public static readonly Color AccentTint = C(AttendancePalette.AccentTint);
-    public static readonly Color SidebarText = C(AttendancePalette.SidebarText);
+    public static readonly Color Ink = C(0x20242D);
+    public static readonly Color Muted = C(0x535C6C);
+    public static readonly Color Subtle = C(0x687386);
+    public static readonly Color Border = C(0xDBDFE6);
+    public static readonly Color BorderStrong = C(0xC4CAD4);
+    public static readonly Color Soft = C(0xF6F7F9);
+    public static readonly Color Hover = C(0xEEF0F3);
+    public static readonly Color Accent = C(0x8B5408);
+    public static readonly Color AccentTint = C(0xFFF3D9);
+    public static readonly Color Gold = C(0xF6C45D);
+    public static readonly Color GoldHover = C(0xEDB447);
+    public static readonly Color Sidebar = C(0x20242D);
+    public static readonly Color SidebarSurface = C(0x292E39);
+    public static readonly Color SidebarBorder = C(0x383F4C);
+    public static readonly Color SidebarSelected = C(0x393329);
+    public static readonly Color SidebarText = C(0xD9DDE6);
+    public static readonly Color SidebarMuted = C(0xAAB4C4);
+    public static readonly Color SidebarSuccess = C(0x87DCAC);
     public static readonly Color Success = C(AttendancePalette.Success);
     public static readonly Color SuccessTint = C(AttendancePalette.SuccessTint);
     public static readonly Color Warning = C(AttendancePalette.Warning);
@@ -167,7 +176,6 @@ internal enum FlatButtonKind { Secondary, Primary, Danger, Ghost }
 /// <summary>Rounded flat button with an optional icon glyph.</summary>
 internal sealed class FlatButton : Button
 {
-    private const int Radius = 6;
     private bool _hover;
     private bool _pressed;
     private Font? _iconFont;
@@ -238,19 +246,20 @@ internal sealed class FlatButton : Button
 
         var (back, fore, border) = Colors();
         var bounds = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+        var radius = LogicalToDeviceUnits(FlatTheme.ControlRadius);
         if (back != Color.Transparent)
         {
-            FlatTheme.FillRounded(g, back, bounds, Radius);
+            FlatTheme.FillRounded(g, back, bounds, radius);
         }
 
         if (border != Color.Transparent)
         {
-            FlatTheme.DrawRounded(g, border, bounds, Radius);
+            FlatTheme.DrawRounded(g, border, bounds, radius);
         }
 
         if (Focused && ShowFocusCues)
         {
-            FlatTheme.DrawRounded(g, FlatTheme.Accent, new RectangleF(1.5f, 1.5f, Width - 3.5f, Height - 3.5f), Radius - 1, 2);
+            FlatTheme.DrawRounded(g, FlatTheme.Accent, new RectangleF(1.5f, 1.5f, Width - 3.5f, Height - 3.5f), radius - 1, 2);
         }
 
         var text = TextRenderer.MeasureText(g, Text, Font, Size.Empty, TextFormatFlags.NoPadding);
@@ -292,12 +301,159 @@ internal sealed class FlatButton : Button
         var active = _hover || _pressed;
         return Kind switch
         {
-            FlatButtonKind.Primary => (active ? FlatTheme.AccentHover : FlatTheme.Accent, Color.White, Color.Transparent),
+            FlatButtonKind.Primary => (active ? FlatTheme.GoldHover : FlatTheme.Gold, FlatTheme.Ink, Color.Transparent),
             FlatButtonKind.Danger => (active ? FlatTheme.DangerTint : FlatTheme.Surface, FlatTheme.Danger,
                 active ? FlatTheme.Danger : FlatTheme.BorderStrong),
-            FlatButtonKind.Ghost => (active ? FlatTheme.AccentTint : Color.Transparent, FlatTheme.Accent, Color.Transparent),
+            FlatButtonKind.Ghost => (active ? FlatTheme.AccentTint : Color.Transparent, ForeColor, Color.Transparent),
             _ => (active ? FlatTheme.Hover : FlatTheme.Surface, FlatTheme.Ink, FlatTheme.BorderStrong)
         };
+    }
+}
+
+internal sealed class FlatInputFrame : Panel
+{
+    private Color _borderColor = FlatTheme.BorderStrong;
+
+    public FlatInputFrame()
+    {
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        BackColor = FlatTheme.Surface;
+    }
+
+    public Color BorderColor
+    {
+        get => _borderColor;
+        set
+        {
+            if (_borderColor != value)
+            {
+                _borderColor = value;
+                Invalidate();
+            }
+        }
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        using var canvas = new SolidBrush(Parent?.BackColor ?? FlatTheme.Surface);
+        e.Graphics.FillRectangle(canvas, e.ClipRectangle);
+        if (Width <= 1 || Height <= 1)
+        {
+            return;
+        }
+
+        var thickness = LogicalToDeviceUnits(1);
+        var inner = Rectangle.Inflate(ClientRectangle, -thickness, -thickness);
+        var radius = LogicalToDeviceUnits(FlatTheme.ControlRadius);
+        var graphics = e.Graphics;
+        var state = graphics.Save();
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.PixelOffsetMode = PixelOffsetMode.Half;
+        FlatTheme.FillRounded(graphics, BorderColor, ClientRectangle, radius);
+        if (inner.Width > 0 && inner.Height > 0)
+        {
+            FlatTheme.FillRounded(graphics, BackColor, inner, radius - thickness);
+        }
+        graphics.Restore(state);
+    }
+}
+
+internal sealed class ChevronButton : Control
+{
+    private ArrowDirection _direction;
+    private bool _hovered;
+
+    public ChevronButton(ArrowDirection direction, string accessibleName)
+    {
+        _direction = direction;
+        AccessibleName = accessibleName;
+        AccessibleRole = AccessibleRole.PushButton;
+        BackColor = FlatTheme.Surface;
+        Cursor = Cursors.Hand;
+        TabStop = false;
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                 ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw |
+                 ControlStyles.StandardClick, true);
+    }
+
+    public ArrowDirection Direction
+    {
+        get => _direction;
+        set
+        {
+            _direction = value;
+            Invalidate();
+        }
+    }
+
+    protected override void OnMouseEnter(EventArgs e)
+    {
+        base.OnMouseEnter(e);
+        _hovered = true;
+        Invalidate();
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        _hovered = false;
+        Invalidate();
+    }
+
+    protected override AccessibleObject CreateAccessibilityInstance() => new ChevronAccessibleObject(this);
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.KeyCode is Keys.Space or Keys.Enter)
+        {
+            e.SuppressKeyPress = true;
+            OnClick(EventArgs.Empty);
+        }
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        if (Width <= 4 || Height <= 4)
+        {
+            return;
+        }
+
+        var graphics = e.Graphics;
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        var scale = DeviceDpi / 96f;
+        var state = graphics.Save();
+        graphics.TranslateTransform(Width / 2f, Height / 2f);
+        graphics.RotateTransform(Direction switch
+        {
+            ArrowDirection.Up => 180,
+            ArrowDirection.Left => 90,
+            ArrowDirection.Right => -90,
+            _ => 0
+        });
+        graphics.ScaleTransform(scale, scale);
+        var color = !Enabled ? FlatTheme.Subtle : _hovered ? FlatTheme.Ink : FlatTheme.Muted;
+        using var pen = new Pen(color, 1.6f)
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round,
+            LineJoin = LineJoin.Round
+        };
+        graphics.DrawLines(pen, new PointF[] { new(-4.5f, -2.25f), new(0, 2.25f), new(4.5f, -2.25f) });
+        graphics.Restore(state);
+    }
+
+    private sealed class ChevronAccessibleObject(ChevronButton owner) : ControlAccessibleObject(owner)
+    {
+        public override string DefaultAction => "Bấm";
+
+        public override void DoDefaultAction()
+        {
+            if (owner.Enabled)
+            {
+                owner.OnClick(EventArgs.Empty);
+            }
+        }
     }
 }
 
@@ -367,15 +523,15 @@ internal sealed class NavButton : Button
         var bounds = new RectangleF(0, 0, Width - 1, Height - 1);
         if (_selected || _hover)
         {
-            FlatTheme.FillRounded(g, _selected ? FlatTheme.AccentTint : FlatTheme.Hover, bounds, 8);
+            FlatTheme.FillRounded(g, _selected ? FlatTheme.SidebarSelected : FlatTheme.SidebarSurface, bounds, 8);
         }
 
         if (Focused && ShowFocusCues)
         {
-            FlatTheme.DrawRounded(g, FlatTheme.Accent, new RectangleF(1, 1, Width - 3, Height - 3), 7, 1.5f);
+            FlatTheme.DrawRounded(g, FlatTheme.Gold, new RectangleF(1, 1, Width - 3, Height - 3), 7, 1.5f);
         }
 
-        var fore = _selected ? FlatTheme.Accent : _hover ? FlatTheme.Ink : FlatTheme.SidebarText;
+        var fore = _selected ? FlatTheme.Gold : FlatTheme.SidebarText;
         var left = 12;
         if (!string.IsNullOrEmpty(Glyph) && FlatTheme.IconFamily is not null)
         {
@@ -418,6 +574,7 @@ internal sealed class NavButton : Button
 /// <summary>Bordered card; when clickable, hovering highlights the border.</summary>
 internal sealed class FlatCard : Panel
 {
+    private const int Radius = 12;
     private bool _hover;
 
     public FlatCard()
@@ -448,11 +605,25 @@ internal sealed class FlatCard : Panel
         Hook(this);
     }
 
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        if (Width <= 0 || Height <= 0)
+        {
+            return;
+        }
+
+        using var canvas = new SolidBrush(Parent?.BackColor ?? FlatTheme.Canvas);
+        e.Graphics.FillRectangle(canvas, e.ClipRectangle);
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        FlatTheme.FillRounded(e.Graphics, BackColor, ClientRectangle, LogicalToDeviceUnits(Radius));
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        using var pen = new Pen(_hover ? FlatTheme.Accent : BorderColor);
-        e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        var outline = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+        FlatTheme.DrawRounded(e.Graphics, _hover ? FlatTheme.Accent : BorderColor, outline, LogicalToDeviceUnits(Radius));
     }
 
     private void SetHover(bool hover)

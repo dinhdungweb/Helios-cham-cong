@@ -15,29 +15,22 @@ public sealed class MainForm : Form
     private const int FieldLabelHeight = 20;
     private const int FieldSpacing = 12;
 
-    private static readonly Color StatusReadyColor = ThemeColor(AttendancePalette.Success);
-    private static readonly Color StatusBusyColor = ThemeColor(AttendancePalette.Warning);
-    private static readonly Color StatusErrorColor = ThemeColor(AttendancePalette.Danger);
-    private static readonly Color AccentColor = ThemeColor(AttendancePalette.Accent);
-    private static readonly Color AccentHoverColor = ThemeColor(AttendancePalette.AccentHover);
-    private static readonly Color AccentTintColor = ThemeColor(AttendancePalette.AccentTint);
-    private static readonly Color SidebarBackColor = ThemeColor(AttendancePalette.Sidebar);
-    private static readonly Color SidebarHoverColor = ThemeColor(AttendancePalette.SidebarHover);
-    private static readonly Color SidebarSelectedColor = ThemeColor(AttendancePalette.SidebarSelected);
-    private static readonly Color SidebarTextColor = ThemeColor(AttendancePalette.SidebarText);
-    private static readonly Color ShellBackColor = ThemeColor(AttendancePalette.Canvas);
-    private static readonly Color SurfaceColor = ThemeColor(AttendancePalette.Surface);
-    private static readonly Color TextColor = ThemeColor(AttendancePalette.Ink);
-    private static readonly Color CardBorderColor = ThemeColor(AttendancePalette.Border);
-    private static readonly Color SoftColor = ThemeColor(AttendancePalette.Soft);
-    private static readonly Color HoverColor = ThemeColor(AttendancePalette.Hover);
-    private static readonly Color MutedTextColor = ThemeColor(AttendancePalette.Muted);
-    private static readonly Color SubtleTextColor = ThemeColor(AttendancePalette.Subtle);
-    private static readonly Color FormInputBorderColor = ThemeColor(AttendancePalette.BorderStrong);
+    private static readonly Color StatusReadyColor = FlatTheme.Success;
+    private static readonly Color StatusBusyColor = FlatTheme.Warning;
+    private static readonly Color StatusErrorColor = FlatTheme.Danger;
+    private static readonly Color AccentColor = FlatTheme.Accent;
+    private static readonly Color AccentTintColor = FlatTheme.AccentTint;
+    private static readonly Color ShellBackColor = FlatTheme.Canvas;
+    private static readonly Color SurfaceColor = FlatTheme.Surface;
+    private static readonly Color TextColor = FlatTheme.Ink;
+    private static readonly Color CardBorderColor = FlatTheme.Border;
+    private static readonly Color SoftColor = FlatTheme.Soft;
+    private static readonly Color HoverColor = FlatTheme.Hover;
+    private static readonly Color MutedTextColor = FlatTheme.Muted;
+    private static readonly Color SubtleTextColor = FlatTheme.Subtle;
+    private static readonly Color FormInputBorderColor = FlatTheme.BorderStrong;
     private static readonly Color FormInputHoverBorderColor = SubtleTextColor;
     private static readonly Color FormInputBackColor = SurfaceColor;
-
-    private static Color ThemeColor(int rgb) => Color.FromArgb(unchecked((int)0xFF000000) | rgb);
 
     private readonly AttendanceSyncStore _store = new();
     private readonly IAttendanceDeviceClient _deviceClient = new DeviceTypeAttendanceDeviceClient();
@@ -83,7 +76,7 @@ public sealed class MainForm : Form
     };
 
     private readonly DataGridView _devicesGrid = Grid();
-    private readonly DataGridView _homeGrid = Grid();
+    private readonly DataGridView _homeGrid = Grid(fillColumns: true);
     private readonly TextBox _homeSearchText = new();
     private readonly TextBox _deviceIdText = new();
     private readonly TextBox _deviceNameText = new();
@@ -245,13 +238,13 @@ public sealed class MainForm : Form
         SetStatus("Sẵn sàng", StatusReadyColor);
 
         _pages.AddRange([
-            ("Tổng quan", "Theo dõi thiết bị và tình trạng đồng bộ chấm công.", BuildOverviewTab()),
-            ("Thiết bị", "Thêm thiết bị, chỉnh thông tin kết nối và lấy log từ máy.", BuildDevicesTab()),
-            ("API và lịch đồng bộ", "Kết nối API chấm công và đặt lịch đồng bộ.", BuildApiTab()),
-            ("Log chờ", "Xem lại giờ chấm công và gửi các log đang chờ.", BuildPendingTab()),
-            ("Tìm kiếm log", "Tra cứu log đã đọc theo mã nhân viên và khoảng ngày.", BuildSearchTab()),
-            ("Lịch sử", "Xem kết quả các lượt lấy log và gửi dữ liệu gần đây.", BuildHistoryTab()),
-            ("Hỗ trợ", "Tra cứu lỗi và quản lý dịch vụ đồng bộ trên Windows.", BuildErrorsTab())
+            (PageTitle(Page.Overview), "Theo dõi thiết bị và tình trạng đồng bộ chấm công.", BuildOverviewTab()),
+            (PageTitle(Page.Devices), "Thêm thiết bị, chỉnh thông tin kết nối và lấy log từ máy.", BuildDevicesTab()),
+            (PageTitle(Page.Api), "Kết nối API chấm công và đặt lịch đồng bộ.", BuildApiTab()),
+            (PageTitle(Page.Pending), "Xem lại giờ chấm công và gửi các log đang chờ.", BuildPendingTab()),
+            (PageTitle(Page.Search), "Tra cứu log đã đọc theo mã nhân viên và khoảng ngày.", BuildSearchTab()),
+            (PageTitle(Page.History), "Xem kết quả các lượt lấy log và gửi dữ liệu gần đây.", BuildHistoryTab()),
+            (PageTitle(Page.Support), "Tra cứu lỗi và quản lý dịch vụ đồng bộ trên Windows.", BuildErrorsTab())
         ]);
 
         foreach (var page in _pages)
@@ -281,7 +274,7 @@ public sealed class MainForm : Form
             RowCount = 3,
             BackColor = ShellBackColor
         };
-        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 80));
+        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 88));
         workspace.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         workspace.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         workspace.Controls.Add(BuildAppHeader(), 0, 0);
@@ -295,7 +288,7 @@ public sealed class MainForm : Form
             RowCount = 1,
             BackColor = ShellBackColor
         };
-        shell.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 236));
+        shell.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 218));
         shell.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         shell.Controls.Add(BuildSidebar(), 0, 0);
@@ -320,7 +313,7 @@ public sealed class MainForm : Form
         header.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         _pageTitle.TextAlign = ContentAlignment.BottomLeft;
-        _pageTitle.Font = new Font("Segoe UI Semibold", 16.5F);
+        _pageTitle.Font = new Font("Segoe UI Semibold", 21F);
         _pageTitle.ForeColor = TextColor;
         _pageTitle.Margin = new Padding(0);
 
@@ -361,16 +354,11 @@ public sealed class MainForm : Form
             RowCount = 3,
             Margin = new Padding(0),
             Padding = new Padding(12, 0, 13, 14),
-            BackColor = SidebarBackColor
+            BackColor = FlatTheme.Sidebar
         };
-        sidebar.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
+        sidebar.RowStyles.Add(new RowStyle(SizeType.Absolute, 84));
         sidebar.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        sidebar.RowStyles.Add(new RowStyle(SizeType.Absolute, 196));
-        sidebar.Paint += (_, e) =>
-        {
-            using var pen = new Pen(CardBorderColor);
-            e.Graphics.DrawLine(pen, sidebar.Width - 1, 0, sidebar.Width - 1, sidebar.Height);
-        };
+        sidebar.RowStyles.Add(new RowStyle(SizeType.Absolute, 176));
 
         var brand = new TableLayoutPanel
         {
@@ -378,7 +366,7 @@ public sealed class MainForm : Form
             ColumnCount = 2,
             RowCount = 2,
             Margin = new Padding(0),
-            Padding = new Padding(8, 16, 0, 14)
+            Padding = new Padding(6, 17, 0, 15)
         };
         brand.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42));
         brand.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -401,8 +389,8 @@ public sealed class MainForm : Form
         {
             Text = "HOFFICE",
             Dock = DockStyle.Fill,
-            Font = new Font("Segoe UI", 11.5F, FontStyle.Bold),
-            ForeColor = TextColor,
+            Font = new Font("Segoe UI Semibold", 13F),
+            ForeColor = SurfaceColor,
             TextAlign = ContentAlignment.BottomLeft,
             Margin = new Padding(0)
         }, 1, 0);
@@ -411,7 +399,7 @@ public sealed class MainForm : Form
             Text = "Đồng bộ chấm công",
             Dock = DockStyle.Fill,
             Font = new Font("Segoe UI", 8.25F),
-            ForeColor = MutedTextColor,
+            ForeColor = FlatTheme.SidebarMuted,
             TextAlign = ContentAlignment.TopLeft,
             Margin = new Padding(0)
         }, 1, 1);
@@ -421,21 +409,20 @@ public sealed class MainForm : Form
             Dock = DockStyle.Top,
             AutoSize = true,
             ColumnCount = 1,
-            RowCount = _pages.Count + 3,
+            RowCount = _pages.Count + 2,
             Margin = new Padding(0)
         };
         var row = 0;
         foreach (var (section, pages) in new (string Section, Page[] Pages)[]
         {
-            ("VẬN HÀNH", [Page.Overview, Page.Pending, Page.Search, Page.History]),
-            ("CẤU HÌNH", [Page.Devices, Page.Api]),
-            ("CHẨN ĐOÁN", [Page.Support])
+            ("CHẤM CÔNG", [Page.Overview, Page.Pending, Page.Search, Page.History]),
+            ("CẤU HÌNH", [Page.Devices, Page.Api, Page.Support])
         })
         {
             navigation.RowStyles.Add(new RowStyle(SizeType.Absolute, row == 0 ? 26 : 36));
             navigation.Controls.Add(new Label
             {
-                Text = section, Dock = DockStyle.Fill, ForeColor = SubtleTextColor,
+                Text = section, Dock = DockStyle.Fill, ForeColor = FlatTheme.SidebarMuted,
                 Font = new Font("Segoe UI", 7.75F, FontStyle.Bold),
                 TextAlign = ContentAlignment.BottomLeft, Margin = new Padding(12, 0, 0, 6)
             }, 0, row++);
@@ -466,12 +453,16 @@ public sealed class MainForm : Form
     /// <summary>Background sync, API and last-run status, visible on every page.</summary>
     private Control BuildSyncStatusCard()
     {
-        var card = new FlatCard { Dock = DockStyle.Fill, BackColor = SoftColor, Padding = new Padding(14, 12, 12, 10), Margin = new Padding(0) };
-        var rows = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 7, BackColor = SoftColor, Margin = new Padding(0) };
+        var card = new FlatCard
+        {
+            Dock = DockStyle.Fill, BackColor = FlatTheme.SidebarSurface, BorderColor = FlatTheme.SidebarBorder,
+            Padding = new Padding(14, 12, 12, 10), Margin = new Padding(0)
+        };
+        var rows = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 7, Margin = new Padding(0) };
         rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
         rows.Controls.Add(new Label
         {
-            Text = "TRẠNG THÁI ĐỒNG BỘ", Dock = DockStyle.Fill, ForeColor = SubtleTextColor,
+            Text = "Trạng thái đồng bộ", Dock = DockStyle.Fill, ForeColor = SurfaceColor,
             Font = new Font("Segoe UI", 7.75F, FontStyle.Bold), TextAlign = ContentAlignment.TopLeft, Margin = new Padding(0)
         }, 0, 0);
         var row = 1;
@@ -481,10 +472,10 @@ public sealed class MainForm : Form
         })
         {
             rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 18));
-            rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+            rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
             rows.Controls.Add(new Label
             {
-                Text = caption, Dock = DockStyle.Fill, ForeColor = MutedTextColor, Font = new Font("Segoe UI", 8.25F),
+                Text = caption, Dock = DockStyle.Fill, ForeColor = FlatTheme.SidebarMuted, Font = new Font("Segoe UI", 8.25F),
                 TextAlign = ContentAlignment.BottomLeft, Margin = new Padding(0)
             }, 0, row++);
             value.AutoSize = false;
@@ -492,6 +483,7 @@ public sealed class MainForm : Form
             value.AutoEllipsis = true;
             value.Margin = new Padding(0);
             value.TextAlign = ContentAlignment.TopLeft;
+            value.ForeColor = SurfaceColor;
             rows.Controls.Add(value, 0, row++);
         }
 
@@ -522,6 +514,18 @@ public sealed class MainForm : Form
 
     private NavButton NavFor(Page page) => _menuButtons.First(button => (int)button.Tag! == (int)page);
 
+    private static string PageTitle(Page page) => page switch
+    {
+        Page.Overview => "Tổng quan",
+        Page.Devices => "Thiết bị",
+        Page.Api => "API và lịch đồng bộ",
+        Page.Pending => "Log chờ",
+        Page.Search => "Tìm kiếm log",
+        Page.History => "Lịch sử",
+        Page.Support => "Hỗ trợ",
+        _ => throw new ArgumentOutOfRangeException(nameof(page))
+    };
+
     private Control MetricCard(string title, Label value, Label hint, string glyph, PillKind kind, Page page)
     {
         var card = new FlatCard { Dock = DockStyle.Fill, Padding = new Padding(18, 14, 14, 12) };
@@ -541,7 +545,7 @@ public sealed class MainForm : Form
         value.AutoSize = false;
         value.Dock = DockStyle.Fill;
         value.Margin = new Padding(0);
-        value.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
+        value.Font = new Font("Segoe UI Semibold", 23F);
         value.ForeColor = TextColor;
         value.TextAlign = ContentAlignment.MiddleLeft;
 
@@ -560,7 +564,7 @@ public sealed class MainForm : Form
         layout.Controls.Add(hint, 0, 2);
         layout.SetColumnSpan(hint, 2);
         card.Controls.Add(layout);
-        card.MakeClickable(() => ShowPage((int)page), $"{title}. Mở trang {_pages[(int)page].Title}");
+        card.MakeClickable(() => ShowPage((int)page), $"{title}. Mở trang {PageTitle(page)}");
         return card;
     }
 
@@ -615,8 +619,8 @@ public sealed class MainForm : Form
             Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1,
             Padding = new Padding(28, 12, 28, 20)
         };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 124));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 88));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 132));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 94));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         var metrics = new TableLayoutPanel
@@ -689,7 +693,7 @@ public sealed class MainForm : Form
         tableHeader.Controls.Add(SearchFrame(_homeSearchText), 1, 0);
         table.Controls.Add(tableHeader, 0, 0);
         table.Controls.Add(_homeGrid, 0, 1);
-        var tableCard = CardPanel(new Padding(1));
+        var tableCard = CardPanel(new Padding(5));
         tableCard.Controls.Add(table);
 
         layout.Controls.Add(metrics, 0, 0);
@@ -715,7 +719,7 @@ public sealed class MainForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         _devicesGrid.SelectionChanged += (_, _) => LoadSelectedDeviceIntoForm();
-        var gridPanel = CardPanel(new Padding(1), new Padding(0, 0, 14, 0));
+        var gridPanel = CardPanel(new Padding(5), new Padding(0, 0, 14, 0));
         var deviceTable = new TableLayoutPanel
         {
             Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = new Padding(0)
@@ -905,7 +909,7 @@ public sealed class MainForm : Form
         var filterCard = CardPanel(new Padding(14), new Padding(0, 0, 0, 12));
         filterCard.Controls.Add(filterContent);
 
-        var gridCard = CardPanel(new Padding(1));
+        var gridCard = CardPanel(new Padding(5));
         gridCard.Controls.Add(_pendingGrid);
 
         layout.Controls.Add(filterCard, 0, 0);
@@ -947,7 +951,7 @@ public sealed class MainForm : Form
         _pendingPageLabel.Margin = new Padding(0, 0, 12, 8);
         pager.Controls.AddRange([_pendingPageLabel, _previousPendingButton, _nextPendingButton]);
 
-        var gridCard = CardPanel(new Padding(1));
+        var gridCard = CardPanel(new Padding(5));
         gridCard.Controls.Add(_pendingAllGrid);
         layout.Controls.Add(actionCard, 0, 0);
         layout.Controls.Add(gridCard, 0, 1);
@@ -1018,7 +1022,7 @@ public sealed class MainForm : Form
 
     private static Panel SupportPanel(string title, Control content, Padding margin)
     {
-        var card = CardPanel(new Padding(1), margin);
+        var card = CardPanel(new Padding(5), margin);
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -1049,7 +1053,7 @@ public sealed class MainForm : Form
         var actionCard = CardPanel(new Padding(14), new Padding(0, 0, 0, 12));
         actionCard.Controls.Add(actions);
 
-        var gridCard = CardPanel(new Padding(1));
+        var gridCard = CardPanel(new Padding(5));
         gridCard.Controls.Add(grid);
 
         layout.Controls.Add(actionCard, 0, 0);
@@ -1545,8 +1549,8 @@ public sealed class MainForm : Form
         _serviceStatusValue.Text = GetServiceStatus();
         var apiConfigured = !string.IsNullOrWhiteSpace(_store.GetApiSettings().ApiUrl);
         _apiStatusValue.Text = apiConfigured ? "Đã cấu hình" : "Chưa cấu hình";
-        _apiStatusValue.ForeColor = apiConfigured ? TextColor : StatusBusyColor;
-        _serviceStatusValue.ForeColor = _serviceStatusValue.Text == "Đang chạy" ? StatusReadyColor : StatusBusyColor;
+        _apiStatusValue.ForeColor = apiConfigured ? FlatTheme.SidebarSuccess : FlatTheme.Gold;
+        _serviceStatusValue.ForeColor = _serviceStatusValue.Text == "Đang chạy" ? FlatTheme.SidebarSuccess : FlatTheme.Gold;
         _activeDeviceValue.Text = stats.ActiveDevices.ToString("N0");
         _lastSyncValue.Text = string.IsNullOrWhiteSpace(stats.LastSyncAt) ? "Chưa có" : stats.LastSyncAt;
         _sentTodayValue.Text = stats.SentToday.ToString("N0");
@@ -1786,7 +1790,15 @@ public sealed class MainForm : Form
 
         var column = grid.Columns[name];
         column.HeaderText = header;
-        column.Width = width;
+        if (grid.AutoSizeColumnsMode == DataGridViewAutoSizeColumnsMode.Fill)
+        {
+            column.FillWeight = width;
+            column.MinimumWidth = width * 2 / 3;
+        }
+        else
+        {
+            column.Width = width;
+        }
     }
 
     private static string GetServiceStatus()
@@ -1906,7 +1918,7 @@ public sealed class MainForm : Form
         Text = text,
         Dock = DockStyle.Top,
         Height = 32,
-        Font = new Font("Segoe UI Semibold", 11.25F),
+        Font = new Font("Segoe UI Semibold", 12F),
         ForeColor = TextColor,
         TextAlign = ContentAlignment.MiddleLeft
     };
@@ -1922,7 +1934,7 @@ public sealed class MainForm : Form
 
     private static readonly Font GridPillFont = new("Segoe UI Semibold", 8.25F);
 
-    private static DataGridView Grid()
+    private static DataGridView Grid(bool fillColumns = false)
     {
         var grid = new DataGridView
         {
@@ -1931,7 +1943,7 @@ public sealed class MainForm : Form
             AllowUserToAddRows = false,
             AllowUserToDeleteRows = false,
             AllowUserToResizeRows = false,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells,
+            AutoSizeColumnsMode = fillColumns ? DataGridViewAutoSizeColumnsMode.Fill : DataGridViewAutoSizeColumnsMode.DisplayedCells,
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
             MultiSelect = false,
             RowHeadersVisible = false,
@@ -1950,11 +1962,11 @@ public sealed class MainForm : Form
             ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
             {
                 BackColor = SoftColor,
-                ForeColor = SubtleTextColor,
-                Font = new Font("Segoe UI Semibold", 8.25F),
+                ForeColor = MutedTextColor,
+                Font = new Font("Segoe UI Semibold", 9F),
                 Padding = new Padding(12, 0, 8, 0),
                 SelectionBackColor = SoftColor,
-                SelectionForeColor = SubtleTextColor
+                SelectionForeColor = MutedTextColor
             },
             DefaultCellStyle = new DataGridViewCellStyle
             {
@@ -2068,6 +2080,7 @@ public sealed class MainForm : Form
         {
             Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = new Padding(0)
         };
+        field.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         field.RowStyles.Add(new RowStyle(SizeType.Absolute, FieldLabelHeight));
         field.RowStyles.Add(new RowStyle(SizeType.Absolute, InputHeight));
         field.Controls.Add(new Label
@@ -2082,36 +2095,29 @@ public sealed class MainForm : Form
 
     private static Control InputFrame(Control control)
     {
-        var frame = new Panel
+        var frame = new FlatInputFrame
         {
             Dock = DockStyle.Fill,
             Height = InputHeight,
             MinimumSize = new Size(0, InputHeight),
             Margin = new Padding(0),
-            Padding = new Padding(1),
-            BackColor = FormInputBorderColor,
+            Padding = new Padding(4, 2, 4, 2),
             TabStop = false
         };
         var content = new Panel
         {
             Dock = DockStyle.Fill,
             Margin = new Padding(0),
-            Padding = new Padding(10, 0, control is IStyledInputChrome ? 4 : 10, 0),
+            Padding = new Padding(7, 0, control is IStyledInputChrome ? 1 : 7, 0),
             BackColor = FormInputBackColor,
             TabStop = false
         };
         var active = false;
         var hovering = false;
 
-        void ApplyVisualState()
+        void UpdateBorder()
         {
-            frame.BackColor = active ? AccentColor : hovering ? FormInputHoverBorderColor : FormInputBorderColor;
-            content.BackColor = FormInputBackColor;
-            control.BackColor = FormInputBackColor;
-            if (control is IStyledInputChrome chrome)
-            {
-                chrome.SetChromeBackColor(FormInputBackColor);
-            }
+            frame.BorderColor = active ? AccentColor : hovering ? FormInputHoverBorderColor : FormInputBorderColor;
         }
 
         void LayoutControl()
@@ -2126,29 +2132,29 @@ public sealed class MainForm : Form
         void MouseEntered(object? _, EventArgs __)
         {
             hovering = true;
-            ApplyVisualState();
+            UpdateBorder();
         }
 
         void MouseLeft(object? _, EventArgs __)
         {
             hovering = frame.ClientRectangle.Contains(frame.PointToClient(Cursor.Position));
-            ApplyVisualState();
+            UpdateBorder();
         }
 
         void FocusEntered(object? _, EventArgs __)
         {
             active = true;
-            ApplyVisualState();
+            UpdateBorder();
         }
 
         void FocusLeft(object? _, EventArgs __)
         {
             active = false;
-            ApplyVisualState();
+            UpdateBorder();
         }
 
-        frame.Resize += (_, _) => LayoutControl();
         content.Resize += (_, _) => LayoutControl();
+        content.PaddingChanged += (_, _) => LayoutControl();
         frame.MouseEnter += MouseEntered;
         content.MouseEnter += MouseEntered;
         control.MouseEnter += MouseEntered;
@@ -2158,15 +2164,16 @@ public sealed class MainForm : Form
         control.Enter += FocusEntered;
         control.Leave += FocusLeft;
         control.FontChanged += (_, _) => LayoutControl();
-        if (control is IStyledInputChrome)
+        control.BackColor = FormInputBackColor;
+        if (control is IStyledInputChrome chrome)
         {
             control.Dock = DockStyle.Fill;
+            chrome.SetChromeBackColor(FormInputBackColor);
         }
 
         content.Controls.Add(control);
         frame.Controls.Add(content);
         LayoutControl();
-        ApplyVisualState();
         return frame;
     }
 
@@ -2176,7 +2183,7 @@ public sealed class MainForm : Form
         var frame = InputFrame(text);
         if (FlatTheme.IconFamily is not null && frame.Controls[0] is Panel content)
         {
-            content.Padding = new Padding(34, 0, 10, 0);
+            content.Padding = new Padding(31, 0, 7, 0);
             var icon = new Label
             {
                 Text = Glyphs.Search,
@@ -2184,7 +2191,7 @@ public sealed class MainForm : Form
                 ForeColor = SubtleTextColor,
                 BackColor = FormInputBackColor,
                 TextAlign = ContentAlignment.MiddleCenter,
-                Bounds = new Rectangle(8, 0, 22, InputHeight - 2),
+                Bounds = new Rectangle(5, 0, 22, content.ClientSize.Height),
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Bottom
             };
             icon.Click += (_, _) => text.Focus();
@@ -2341,8 +2348,8 @@ public sealed class MainForm : Form
             ForeColor = TextColor,
             Font = new Font("Segoe UI", 9.75F)
         };
-        private readonly Button _upButton = NumberButton("▴");
-        private readonly Button _downButton = NumberButton("▾");
+        private readonly ChevronButton _upButton = new(ArrowDirection.Up, "Tăng giá trị");
+        private readonly ChevronButton _downButton = new(ArrowDirection.Down, "Giảm giá trị");
         private decimal _minimum;
         private decimal _maximum = 100;
         private decimal _value;
@@ -2425,23 +2432,6 @@ public sealed class MainForm : Form
             AlignInputText(_textBox, 0, incrementLeft - LogicalToDeviceUnits(4), Height);
         }
 
-        private static Button NumberButton(string text)
-        {
-            var button = new Button
-            {
-                Text = text,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = FormInputBackColor,
-                ForeColor = MutedTextColor,
-                Margin = new Padding(0),
-                TabStop = false
-            };
-            button.FlatAppearance.BorderSize = 0;
-            button.FlatAppearance.MouseOverBackColor = HoverColor;
-            button.FlatAppearance.MouseDownBackColor = AccentTintColor;
-            return button;
-        }
-
         private void CommitText()
         {
             if (decimal.TryParse(_textBox.Text.Trim(), out var parsed))
@@ -2471,14 +2461,7 @@ public sealed class MainForm : Form
             ForeColor = TextColor,
             Font = new Font("Segoe UI", 9.75F)
         };
-        private readonly Button _button = new()
-        {
-            Text = "▾",
-            FlatStyle = FlatStyle.Flat,
-            BackColor = FormInputBackColor,
-            ForeColor = TextColor,
-            TabStop = false
-        };
+        private readonly ChevronButton _button = new(ArrowDirection.Down, "Mở danh sách");
         private readonly List<object> _items = [];
         private Form? _popup;
         private object? _dataSource;
@@ -2491,9 +2474,6 @@ public sealed class MainForm : Form
             Height = InputHeight - 2;
             BackColor = FormInputBackColor;
             TabStop = true;
-            _button.FlatAppearance.BorderSize = 0;
-            _button.FlatAppearance.MouseOverBackColor = HoverColor;
-            _button.FlatAppearance.MouseDownBackColor = AccentTintColor;
             _button.Click += (_, _) => ShowPopup();
             _textBox.Click += (_, _) => ShowPopup();
             _textBox.Enter += (_, _) => OnEnter(EventArgs.Empty);
@@ -2554,7 +2534,7 @@ public sealed class MainForm : Form
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
-            var buttonWidth = Math.Min(Width, LogicalToDeviceUnits(26));
+            var buttonWidth = Math.Min(Width, LogicalToDeviceUnits(28));
             _button.Bounds = new Rectangle(Width - buttonWidth, 0, buttonWidth, Height);
             AlignInputText(_textBox, 0, Width - buttonWidth - LogicalToDeviceUnits(4), Height);
         }
@@ -2616,6 +2596,7 @@ public sealed class MainForm : Form
                 ItemHeight = 30,
                 BackColor = SurfaceColor,
                 ForeColor = TextColor,
+                Font = Font,
                 IntegralHeight = false
             };
             foreach (var item in _items)
@@ -2631,10 +2612,18 @@ public sealed class MainForm : Form
                 }
 
                 var selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-                using var background = new SolidBrush(selected ? AccentColor : SurfaceColor);
-                using var textBrush = new SolidBrush(selected ? SurfaceColor : TextColor);
+                using var background = new SolidBrush(list.BackColor);
                 e.Graphics.FillRectangle(background, e.Bounds);
-                e.Graphics.DrawString(DisplayValue(list.Items[e.Index]), e.Font ?? Font, textBrush, new Rectangle(e.Bounds.Left + 10, e.Bounds.Top, e.Bounds.Width - 20, e.Bounds.Height), new StringFormat { LineAlignment = StringAlignment.Center });
+                if (selected)
+                {
+                    e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    FlatTheme.FillRounded(e.Graphics, AccentTintColor, Rectangle.Inflate(e.Bounds, -4, -2),
+                        LogicalToDeviceUnits(FlatTheme.ControlRadius));
+                }
+
+                var textBounds = Rectangle.Inflate(e.Bounds, -12, 0);
+                TextRenderer.DrawText(e.Graphics, DisplayValue(list.Items[e.Index]), e.Font ?? Font, textBounds,
+                    selected ? AccentColor : TextColor, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
             };
             if (_selectedIndex >= 0 && _selectedIndex < list.Items.Count)
             {
@@ -2672,6 +2661,7 @@ public sealed class MainForm : Form
                 if (ReferenceEquals(_popup, popup))
                 {
                     _popup = null;
+                    _button.Direction = ArrowDirection.Down;
                 }
             };
 
@@ -2689,6 +2679,7 @@ public sealed class MainForm : Form
 
             popup.Location = location;
             _popup = popup;
+            _button.Direction = ArrowDirection.Up;
             popup.Show();
             popup.Activate();
         }
@@ -2697,6 +2688,7 @@ public sealed class MainForm : Form
         {
             var popup = _popup;
             _popup = null;
+            _button.Direction = ArrowDirection.Down;
             if (popup is null || popup.IsDisposed)
             {
                 return;
@@ -2734,14 +2726,7 @@ public sealed class MainForm : Form
             Font = new Font("Segoe UI", 9.75F)
         };
 
-        private readonly Button _button = new()
-        {
-            Text = "▾",
-            FlatStyle = FlatStyle.Flat,
-            BackColor = FormInputBackColor,
-            ForeColor = TextColor,
-            TabStop = false
-        };
+        private readonly ChevronButton _button = new(ArrowDirection.Down, "Mở lịch");
 
         private DateTime _value = DateTime.Today;
         private Form? _calendarPopup;
@@ -2752,9 +2737,6 @@ public sealed class MainForm : Form
             BackColor = SurfaceColor;
             TabStop = true;
 
-            _button.FlatAppearance.BorderSize = 0;
-            _button.FlatAppearance.MouseOverBackColor = HoverColor;
-            _button.FlatAppearance.MouseDownBackColor = AccentTintColor;
             _button.Click += (_, _) => ShowCalendar();
             _textBox.Click += (_, _) => ShowCalendar();
             _textBox.Enter += (_, _) => OnEnter(EventArgs.Empty);
@@ -2789,7 +2771,7 @@ public sealed class MainForm : Form
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
-            var buttonWidth = Math.Min(Width, LogicalToDeviceUnits(26));
+            var buttonWidth = Math.Min(Width, LogicalToDeviceUnits(28));
             _button.Bounds = new Rectangle(Width - buttonWidth, 0, buttonWidth, Height);
             AlignInputText(_textBox, 0, Width - buttonWidth - LogicalToDeviceUnits(4), Height);
         }
@@ -2816,6 +2798,7 @@ public sealed class MainForm : Form
                 if (ReferenceEquals(_calendarPopup, popup))
                 {
                     _calendarPopup = null;
+                    _button.Direction = ArrowDirection.Down;
                 }
             };
             var location = InputPopupOrigin(this, LogicalToDeviceUnits(2));
@@ -2833,6 +2816,7 @@ public sealed class MainForm : Form
             popup.Location = location;
             popup.TopMost = true;
             _calendarPopup = popup;
+            _button.Direction = ArrowDirection.Up;
 
             popup.Show();
             popup.Activate();
@@ -2842,6 +2826,7 @@ public sealed class MainForm : Form
         {
             var popup = _calendarPopup;
             _calendarPopup = null;
+            _button.Direction = ArrowDirection.Down;
             if (popup is null || popup.IsDisposed)
             {
                 return;
@@ -2924,9 +2909,9 @@ public sealed class MainForm : Form
             header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 34));
             header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 34));
-            header.Controls.Add(CalendarNavButton("<", (_, _) => MoveMonth(-1)), 0, 0);
+            header.Controls.Add(CalendarNavButton(ArrowDirection.Left, "Tháng trước", (_, _) => MoveMonth(-1)), 0, 0);
             header.Controls.Add(_titleLabel, 1, 0);
-            header.Controls.Add(CalendarNavButton(">", (_, _) => MoveMonth(1)), 2, 0);
+            header.Controls.Add(CalendarNavButton(ArrowDirection.Right, "Tháng sau", (_, _) => MoveMonth(1)), 2, 0);
 
             for (var i = 0; i < 7; i++)
             {
@@ -2945,19 +2930,13 @@ public sealed class MainForm : Form
             RenderCalendar();
         }
 
-        private static Button CalendarNavButton(string text, EventHandler onClick)
+        private static ChevronButton CalendarNavButton(ArrowDirection direction, string accessibleName, EventHandler onClick)
         {
-            var button = new Button
+            var button = new ChevronButton(direction, accessibleName)
             {
-                Text = text,
                 Dock = DockStyle.Fill,
-                FlatStyle = FlatStyle.Flat,
-                Margin = new Padding(0),
-                BackColor = SurfaceColor,
-                ForeColor = TextColor,
-                TabStop = false
+                Margin = new Padding(0)
             };
-            button.FlatAppearance.BorderSize = 0;
             button.Click += onClick;
             return button;
         }
@@ -2992,21 +2971,17 @@ public sealed class MainForm : Form
                 var date = start.AddDays(index);
                 var isCurrentMonth = date.Month == _displayMonth.Month;
                 var isSelected = date.Date == _selectedDate;
-                var button = new Button
+                var button = new FlatButton
                 {
                     Text = date.Day.ToString(),
                     Dock = DockStyle.Fill,
-                    FlatStyle = FlatStyle.Flat,
                     Margin = new Padding(1),
-                    BackColor = isSelected ? AccentColor : SurfaceColor,
-                    ForeColor = isSelected
-                        ? SurfaceColor
-                        : isCurrentMonth ? TextColor : Color.FromArgb(150, 160, 164),
+                    Kind = isSelected ? FlatButtonKind.Primary
+                        : date == DateTime.Today ? FlatButtonKind.Secondary : FlatButtonKind.Ghost,
+                    ForeColor = isCurrentMonth ? TextColor : SubtleTextColor,
                     Font = new Font("Segoe UI", 8.5F),
                     TabStop = false
                 };
-                button.FlatAppearance.BorderColor = date.Date == DateTime.Today ? FormInputBorderColor : SurfaceColor;
-                button.FlatAppearance.BorderSize = date.Date == DateTime.Today && !isSelected ? 1 : 0;
                 button.Click += (_, _) => _selectDate(date.Date);
                 _calendarGrid.Controls.Add(button, index % 7, (index / 7) + 1);
             }
