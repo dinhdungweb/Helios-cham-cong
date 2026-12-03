@@ -35,7 +35,7 @@ public sealed class ZkAttendanceDeviceClient : IAttendanceDeviceClient
                 : string.Empty;
 
             return DeviceConnectionResult.Fail(
-                prefix + $"máy này chưa có driver ZK SDK ({string.Join("/", ComProgIds)}) đúng kiến trúc để đọc log. Hãy bấm Cài SDK ZK trong tab Thiết bị.");
+                prefix + $"máy này chưa có driver ZK SDK ({string.Join("/", ComProgIds)}) đúng kiến trúc để đọc log. Mở Hỗ trợ và chọn Cài driver.");
         }
 
         try
@@ -78,7 +78,7 @@ public sealed class ZkAttendanceDeviceClient : IAttendanceDeviceClient
             throw new InvalidOperationException(
                 $"Chưa cài hoặc chưa đăng ký driver ZK SDK ({string.Join("/", ComProgIds)}). " +
                 "App có thể mở được IP/port nhưng không thể đọc log nếu thiếu driver này. " +
-                "Hãy bấm Cài SDK ZK trong tab Thiết bị.");
+                "Mở Hỗ trợ và chọn Cài driver.");
         }
 
         return await RunInStaAsync(

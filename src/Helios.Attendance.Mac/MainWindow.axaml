@@ -1,0 +1,1096 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Helios.Attendance.Mac"
+        xmlns:models="using:Helios.Attendance.Core.Models"
+        x:Class="Helios.Attendance.Mac.MainWindow"
+        Title="HOFFICE · Đồng bộ chấm công" Width="1240" Height="790"
+        MinWidth="1040" MinHeight="660" Background="{DynamicResource Canvas}"
+        Foreground="{DynamicResource Ink}" FontSize="13" FontFamily="fonts:Inter#Inter, Segoe UI, Arial">
+  <Window.Resources>
+    <!-- Stroke icons on a 24×24 grid, drawn by LineIcon. -->
+    <StreamGeometry x:Key="IconOverview">M4 4h6.5v7H4z M13.5 4H20v4h-6.5z M13.5 11H20v9h-6.5z M4 14h6.5v6H4z</StreamGeometry>
+    <StreamGeometry x:Key="IconQueue">M3 13l2.6-7.2A1.5 1.5 0 0 1 7 4.8h10a1.5 1.5 0 0 1 1.4 1L21 13 M3 13v5.5A1.5 1.5 0 0 0 4.5 20h15a1.5 1.5 0 0 0 1.5-1.5V13 M3 13h5l1.2 2.5h5.6L16 13h5</StreamGeometry>
+    <StreamGeometry x:Key="IconHistory">M4.5 12a7.5 7.5 0 1 0 2.2-5.3 M4 4v3.5h3.5 M12 8v4.2l2.8 1.8</StreamGeometry>
+    <StreamGeometry x:Key="IconDevice">M7 3h10a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3z M9 7h6 M9 10.5h6 M11 17h2</StreamGeometry>
+    <StreamGeometry x:Key="IconApi">M10 14l4-4 M8.5 11.5l-2 2a3.5 3.5 0 0 0 5 5l2-2 M15.5 12.5l2-2a3.5 3.5 0 0 0-5-5l-2 2</StreamGeometry>
+    <StreamGeometry x:Key="IconSupport">M12 3a9 9 0 1 0 0.01 0z M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6 M12 16.8v.1</StreamGeometry>
+    <StreamGeometry x:Key="IconSearch">M10.5 4a6.5 6.5 0 1 0 0.01 0z M15.5 15.5L20 20</StreamGeometry>
+    <StreamGeometry x:Key="IconDownload">M12 4v11 M7.5 10.5L12 15l4.5-4.5 M5 19.5h14</StreamGeometry>
+    <StreamGeometry x:Key="IconUpload">M12 19V8 M7.5 12.5L12 8l4.5 4.5 M5 4.5h14</StreamGeometry>
+    <StreamGeometry x:Key="IconImport">M14 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8z M14 3.5V8h4.5 M12 11v6 M9.5 14.5L12 17l2.5-2.5</StreamGeometry>
+    <StreamGeometry x:Key="IconEdit">M4.5 19.5h4L19 9a2.1 2.1 0 0 0-3-3L5.5 16.5z M14.5 7.5l3 3</StreamGeometry>
+    <StreamGeometry x:Key="IconSend">M20 4L4 10.5l6.5 2.5L13 19.5z M20 4l-9.5 9</StreamGeometry>
+    <StreamGeometry x:Key="IconPlus">M12 5v14 M5 12h14</StreamGeometry>
+    <StreamGeometry x:Key="IconSave">M5.5 4h10.5l3 3v11.5A1.5 1.5 0 0 1 17.5 20h-12A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4z M8 4v4.5h7V4 M7.5 20v-6h9v6</StreamGeometry>
+    <StreamGeometry x:Key="IconBolt">M13 3L5 13.5h6L10 21l8-10.5h-6z</StreamGeometry>
+    <StreamGeometry x:Key="IconChevronLeft">M14.5 6l-6 6 6 6</StreamGeometry>
+    <StreamGeometry x:Key="IconChevronRight">M9.5 6l6 6-6 6</StreamGeometry>
+    <StreamGeometry x:Key="IconArrowRight">M5 12h14 M13.5 6.5L19 12l-5.5 5.5</StreamGeometry>
+    <StreamGeometry x:Key="IconAlert">M12 3a9 9 0 1 0 0.01 0z M12 7.5v5.5 M12 16.5v.1</StreamGeometry>
+    <StreamGeometry x:Key="IconCheck">M12 3a9 9 0 1 0 0.01 0z M8 12.3l2.7 2.7L16 9.7</StreamGeometry>
+    <StreamGeometry x:Key="IconClock">M12 3a9 9 0 1 0 0.01 0z M12 7.5V12l3 2</StreamGeometry>
+    <StreamGeometry x:Key="IconInbox">M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20 M5.5 5h13L20 13.5V19H4v-5.5z</StreamGeometry>
+  </Window.Resources>
+  <Window.Styles>
+    <!-- Typography -->
+    <Style Selector="TextBlock.caption">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="LetterSpacing" Value="0.6" />
+      <Setter Property="Foreground" Value="{DynamicResource Subtle}" />
+    </Style>
+    <Style Selector="TextBlock.nav-section">
+      <Setter Property="Foreground" Value="{DynamicResource Subtle}" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="LetterSpacing" Value="0.6" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="12,16,0,6" />
+    </Style>
+    <Style Selector="TextBlock.metric">
+      <Setter Property="FontSize" Value="28" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="LetterSpacing" Value="-0.5" />
+    </Style>
+
+    <!-- Surfaces -->
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="20" />
+      <Setter Property="CornerRadius" Value="10" />
+    </Style>
+    <Style Selector="Border.table">
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="Border.icon-tile">
+      <Setter Property="Width" Value="36" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="{DynamicResource AccentTint}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="Border.icon-tile.success">
+      <Setter Property="Background" Value="{DynamicResource SuccessTint}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Success}" />
+    </Style>
+    <Style Selector="Border.icon-tile.warning">
+      <Setter Property="Background" Value="{DynamicResource WarningTint}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Warning}" />
+    </Style>
+    <Style Selector="Border.icon-tile.danger">
+      <Setter Property="Background" Value="{DynamicResource DangerTint}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Danger}" />
+    </Style>
+
+    <!-- Status pills -->
+    <Style Selector="Border.pill">
+      <Setter Property="CornerRadius" Value="11" />
+      <Setter Property="Padding" Value="8,2,10,2" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="{DynamicResource NeutralTint}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Neutral}" />
+    </Style>
+    <Style Selector="Border.pill TextBlock">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.pill Ellipse">
+      <Setter Property="Width" Value="6" />
+      <Setter Property="Height" Value="6" />
+      <Setter Property="Fill" Value="{DynamicResource Neutral}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.pill.success">
+      <Setter Property="Background" Value="{DynamicResource SuccessTint}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Success}" />
+    </Style>
+    <Style Selector="Border.pill.success Ellipse">
+      <Setter Property="Fill" Value="{DynamicResource Success}" />
+    </Style>
+    <Style Selector="Border.pill.warning">
+      <Setter Property="Background" Value="{DynamicResource WarningTint}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Warning}" />
+    </Style>
+    <Style Selector="Border.pill.warning Ellipse">
+      <Setter Property="Fill" Value="{DynamicResource Warning}" />
+    </Style>
+    <Style Selector="Border.pill.danger">
+      <Setter Property="Background" Value="{DynamicResource DangerTint}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Danger}" />
+    </Style>
+    <Style Selector="Border.pill.danger Ellipse">
+      <Setter Property="Fill" Value="{DynamicResource Danger}" />
+    </Style>
+    <Style Selector="Border.badge">
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="MinWidth" Value="22" />
+      <Setter Property="Height" Value="18" />
+      <Setter Property="Padding" Value="6,0" />
+      <Setter Property="Background" Value="{DynamicResource Accent}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.badge TextBlock">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource Surface}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- Buttons -->
+    <Style Selector="Button.action">
+      <Setter Property="Height" Value="36" />
+      <Setter Property="MinWidth" Value="36" />
+      <Setter Property="Padding" Value="14,0" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+    <Style Selector="Button.action:pointerover /template/ ContentPresenter, Button.action:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="{DynamicResource Accent}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+      <Setter Property="Foreground" Value="{DynamicResource Surface}" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter, Button.primary:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentHover}" />
+      <Setter Property="Foreground" Value="{DynamicResource Surface}" />
+    </Style>
+    <Style Selector="Button.ghost">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="Button.ghost:pointerover /template/ ContentPresenter, Button.ghost:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentTint}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentHover}" />
+    </Style>
+    <Style Selector="Button.action:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Soft}" />
+      <Setter Property="Foreground" Value="{DynamicResource Subtle}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    </Style>
+    <Style Selector="Button.action local|LineIcon">
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="16" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.action StackPanel.label">
+      <Setter Property="Orientation" Value="Horizontal" />
+      <Setter Property="Spacing" Value="7" />
+    </Style>
+
+    <!-- Metric cards are buttons: each one opens the page behind its number. -->
+    <Style Selector="Button.metric">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="18,16" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="Button.metric:pointerover /template/ ContentPresenter, Button.metric:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+
+    <!-- Sidebar navigation -->
+    <Style Selector="RadioButton.navigation">
+      <Setter Property="Height" Value="38" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource SidebarText}" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                              Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"
+                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="RadioButton.navigation:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SidebarHover}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="RadioButton.navigation:checked">
+      <Setter Property="Background" Value="{DynamicResource SidebarSelected}" />
+      <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="RadioButton.navigation:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="RadioButton.navigation:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="RadioButton.navigation:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+    </Style>
+
+    <!-- Inputs -->
+    <Style Selector="TextBox, ComboBox, NumericUpDown">
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="PlaceholderForeground" Value="{DynamicResource Subtle}" />
+    </Style>
+    <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement, ComboBox:pointerover /template/ Border#Background">
+      <Setter Property="BorderBrush" Value="{DynamicResource Subtle}" />
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+    </Style>
+    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+      <Setter Property="BorderThickness" Value="1.5" />
+    </Style>
+    <Style Selector="TextBox.search">
+      <Setter Property="Padding" Value="4,0,10,0" />
+    </Style>
+    <Style Selector="TextBox.search local|LineIcon">
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="16" />
+      <Setter Property="Margin" Value="10,0,2,0" />
+      <Setter Property="Foreground" Value="{DynamicResource Subtle}" />
+    </Style>
+    <Style Selector="TextBox.revealPasswordButton ToggleButton">
+      <Setter Property="Focusable" Value="True" />
+      <Setter Property="AutomationProperties.Name" Value="Hiện mã bảo mật" />
+      <Setter Property="ToolTip.Tip" Value="Hiện mã bảo mật" />
+    </Style>
+    <Style Selector="TextBox.revealPasswordButton ToggleButton:checked">
+      <Setter Property="AutomationProperties.Name" Value="Che mã bảo mật" />
+      <Setter Property="ToolTip.Tip" Value="Che mã bảo mật" />
+    </Style>
+    <Style Selector="NumericUpDown">
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="NumericUpDown /template/ ButtonSpinner /template/ RepeatButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style Selector="TextBox /template/ TextBlock#PART_Placeholder">
+      <Setter Property="Foreground" Value="{DynamicResource Subtle}" />
+    </Style>
+    <Style Selector="ToggleSwitch">
+      <Setter Property="OnContent" Value="{x:Null}" />
+      <Setter Property="OffContent" Value="{x:Null}" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="StackPanel.field">
+      <Setter Property="Spacing" Value="6" />
+    </Style>
+    <Style Selector="Label.field-label">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="16" />
+      <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+    <Style Selector="TextBlock.hint">
+      <Setter Property="Foreground" Value="{DynamicResource Subtle}" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.option-row">
+      <Setter Property="Background" Value="{DynamicResource Soft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="14,10" />
+    </Style>
+    <Style Selector="Border.form-footer">
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="Padding" Value="0,16,0,0" />
+      <Setter Property="Margin" Value="0,18,0,0" />
+    </Style>
+
+    <!-- Tables -->
+    <Style Selector="Border.column-head">
+      <Setter Property="Background" Value="{DynamicResource Soft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="0,1" />
+      <Setter Property="Padding" Value="20,0" />
+      <Setter Property="Height" Value="36" />
+    </Style>
+    <Style Selector="Border.column-head TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="LetterSpacing" Value="0.4" />
+      <Setter Property="Foreground" Value="{DynamicResource Subtle}" />
+    </Style>
+    <Style Selector="ListBox.table-rows">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    </Style>
+    <Style Selector="ListBox.table-rows ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="ListBox.table-rows ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Soft}" />
+    </Style>
+    <Style Selector="ListBox.table-rows ListBoxItem:selected /template/ ContentPresenter,
+                     ListBox.table-rows ListBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentTint}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="Border.table-row">
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="Padding" Value="20,8" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="Border.table-row TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,12,0" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="Border.table-row Border.pill TextBlock">
+      <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style Selector="Border.table-row TextBlock.strong">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.table-row TextBlock.muted">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="Border.table-row TextBlock.error">
+      <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+    </Style>
+    <Style Selector="Border.table-row TextBlock.number">
+      <Setter Property="FontFeatures" Value="+tnum" />
+    </Style>
+    <Style Selector="StackPanel.empty">
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Spacing" Value="10" />
+      <Setter Property="Margin" Value="24" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="StackPanel.empty local|LineIcon">
+      <Setter Property="Width" Value="30" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Foreground" Value="{DynamicResource LineStrong}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.empty">
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="MaxWidth" Value="320" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+  </Window.Styles>
+
+  <Grid ColumnDefinitions="236,*">
+    <!-- Sidebar -->
+    <Border Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+      <Grid RowDefinitions="72,*,Auto" Margin="12,0,12,14">
+        <StackPanel Orientation="Horizontal" Spacing="10" Margin="8,0,0,0" VerticalAlignment="Center">
+          <Border Width="32" Height="32" CornerRadius="8" ClipToBounds="True">
+            <Image Source="avares://HeliosAttendanceMac/Assets/hoffice.png" />
+          </Border>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="HOFFICE" FontSize="15" FontWeight="Bold" LetterSpacing="0.4" />
+            <TextBlock Text="Đồng bộ chấm công" Classes="caption" FontSize="11" />
+          </StackPanel>
+        </StackPanel>
+        <StackPanel x:Name="Navigation" Grid.Row="1" Spacing="2">
+          <TextBlock Classes="nav-section" Text="VẬN HÀNH" Margin="12,6,0,6" />
+          <RadioButton x:Name="OverviewNav" Classes="navigation" Tag="overview" GroupName="Pages" Click="Navigate" IsChecked="True">
+            <Grid ColumnDefinitions="18,*,Auto" ColumnSpacing="12">
+              <local:LineIcon Data="{StaticResource IconOverview}" />
+              <TextBlock Grid.Column="1" Text="Tổng quan" VerticalAlignment="Center" />
+            </Grid>
+          </RadioButton>
+          <RadioButton x:Name="PendingNav" Classes="navigation" Tag="pending" GroupName="Pages" Click="Navigate">
+            <Grid ColumnDefinitions="18,*,Auto" ColumnSpacing="12">
+              <local:LineIcon Data="{StaticResource IconQueue}" />
+              <TextBlock Grid.Column="1" Text="Log chờ" VerticalAlignment="Center" />
+              <Border x:Name="PendingBadge" Grid.Column="2" Classes="badge" IsVisible="False">
+                <TextBlock x:Name="PendingBadgeText" />
+              </Border>
+            </Grid>
+          </RadioButton>
+          <RadioButton x:Name="HistoryNav" Classes="navigation" Tag="history" GroupName="Pages" Click="Navigate">
+            <Grid ColumnDefinitions="18,*,Auto" ColumnSpacing="12">
+              <local:LineIcon Data="{StaticResource IconHistory}" />
+              <TextBlock Grid.Column="1" Text="Lịch sử" VerticalAlignment="Center" />
+            </Grid>
+          </RadioButton>
+          <TextBlock Classes="nav-section" Text="CẤU HÌNH" />
+          <RadioButton x:Name="DevicesNav" Classes="navigation" Tag="devices" GroupName="Pages" Click="Navigate">
+            <Grid ColumnDefinitions="18,*,Auto" ColumnSpacing="12">
+              <local:LineIcon Data="{StaticResource IconDevice}" />
+              <TextBlock Grid.Column="1" Text="Thiết bị" VerticalAlignment="Center" />
+            </Grid>
+          </RadioButton>
+          <RadioButton x:Name="ApiNav" Classes="navigation" Tag="api" GroupName="Pages" Click="Navigate">
+            <Grid ColumnDefinitions="18,*,Auto" ColumnSpacing="12">
+              <local:LineIcon Data="{StaticResource IconApi}" />
+              <TextBlock Grid.Column="1" Text="API và lịch đồng bộ" VerticalAlignment="Center" />
+            </Grid>
+          </RadioButton>
+          <TextBlock Classes="nav-section" Text="CHẨN ĐOÁN" />
+          <RadioButton x:Name="SupportNav" Classes="navigation" Tag="support" GroupName="Pages" Click="Navigate">
+            <Grid ColumnDefinitions="18,*,Auto" ColumnSpacing="12">
+              <local:LineIcon Data="{StaticResource IconSupport}" />
+              <TextBlock Grid.Column="1" Text="Hỗ trợ" VerticalAlignment="Center" />
+              <Border x:Name="ErrorBadge" Grid.Column="2" Classes="badge" Background="{DynamicResource Danger}" IsVisible="False">
+                <TextBlock x:Name="ErrorBadgeText" />
+              </Border>
+            </Grid>
+          </RadioButton>
+        </StackPanel>
+        <!-- Sync status stays visible on every page. -->
+        <Border Grid.Row="2" Background="{DynamicResource Soft}" BorderBrush="{DynamicResource Line}"
+                BorderThickness="1" CornerRadius="10" Padding="14,12">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="section" Text="TRẠNG THÁI ĐỒNG BỘ" />
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <local:LineIcon Data="{StaticResource IconClock}" Width="16" Height="16" Foreground="{DynamicResource Muted}" VerticalAlignment="Top" Margin="0,1,0,0" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Classes="caption" Text="Đồng bộ nền" FontSize="11" />
+                <TextBlock x:Name="ScheduleSummary" FontWeight="Medium" FontSize="12" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </Grid>
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <local:LineIcon Data="{StaticResource IconApi}" Width="16" Height="16" Foreground="{DynamicResource Muted}" VerticalAlignment="Top" Margin="0,1,0,0" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Classes="caption" Text="API chấm công" FontSize="11" />
+                <TextBlock x:Name="ApiSummary" FontWeight="Medium" FontSize="12" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </Grid>
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <local:LineIcon Data="{StaticResource IconHistory}" Width="16" Height="16" Foreground="{DynamicResource Muted}" VerticalAlignment="Top" Margin="0,1,0,0" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Classes="caption" Text="Lần chạy gần nhất" FontSize="11" />
+                <TextBlock x:Name="LastSyncSummary" FontWeight="Medium" FontSize="12" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Column="1" RowDefinitions="76,*,Auto">
+      <!-- Page header -->
+      <Border Background="{DynamicResource Canvas}" Padding="28,0">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+          <StackPanel VerticalAlignment="Bottom" Spacing="3" Margin="0,0,0,4">
+            <TextBlock x:Name="PageTitle" Text="Tổng quan" FontSize="22" FontWeight="Bold"
+                       LetterSpacing="-0.3" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="PageDescription" Classes="caption" FontSize="13"
+                       Text="Theo dõi thiết bị và tình trạng đồng bộ chấm công." TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" Margin="0,0,0,4">
+            <Button Classes="action" x:Name="ImportButton" Click="ImportCsv" IsVisible="False">
+              <StackPanel Classes="label">
+                <local:LineIcon Data="{StaticResource IconImport}" />
+                <TextBlock Text="Nhập CSV" />
+              </StackPanel>
+            </Button>
+            <Button Classes="action primary" x:Name="PollButton" Click="PollNow">
+              <StackPanel Classes="label">
+                <local:LineIcon Data="{StaticResource IconDownload}" />
+                <TextBlock Text="Lấy log từ máy" />
+              </StackPanel>
+            </Button>
+            <Button x:Name="PushButton" Classes="action primary" Click="PushNow"
+                    ToolTip.Tip="Gửi toàn bộ hàng đợi, kể cả các log ngoài kết quả tìm kiếm." IsVisible="False" IsEnabled="False">
+              <StackPanel Classes="label">
+                <local:LineIcon Data="{StaticResource IconUpload}" />
+                <TextBlock Text="Đẩy toàn bộ log chờ" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Grid x:Name="PageContent" Grid.Row="1" Margin="28,20,28,20">
+        <!-- Overview -->
+        <Grid x:Name="OverviewPage" RowDefinitions="Auto,Auto,*" RowSpacing="16">
+          <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="14">
+            <Button Classes="metric" Tag="devices" Click="OpenMetric" ToolTip.Tip="Mở trang Thiết bị">
+              <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                <TextBlock Classes="caption" Text="Thiết bị hoạt động" FontSize="12.5" VerticalAlignment="Center" />
+                <Border Grid.Column="1" Grid.RowSpan="2" Classes="icon-tile" VerticalAlignment="Top">
+                  <local:LineIcon Data="{StaticResource IconDevice}" />
+                </Border>
+                <TextBlock Grid.Row="1" Classes="metric" x:Name="ActiveMetric" Margin="0,6,0,0" />
+                <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="caption" x:Name="ActiveMetricHint" Margin="0,4,0,0" />
+              </Grid>
+            </Button>
+            <Button Grid.Column="1" Classes="metric" Tag="pending" Click="OpenMetric" ToolTip.Tip="Mở Log chờ">
+              <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                <TextBlock Classes="caption" Text="Log chờ gửi" FontSize="12.5" VerticalAlignment="Center" />
+                <Border Grid.Column="1" Grid.RowSpan="2" Classes="icon-tile warning" VerticalAlignment="Top">
+                  <local:LineIcon Data="{StaticResource IconQueue}" />
+                </Border>
+                <TextBlock Grid.Row="1" Classes="metric" x:Name="PendingMetric" Margin="0,6,0,0" />
+                <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="caption" x:Name="PendingMetricHint" Margin="0,4,0,0" />
+              </Grid>
+            </Button>
+            <Button Grid.Column="2" Classes="metric" Tag="history" Click="OpenMetric" ToolTip.Tip="Mở Lịch sử">
+              <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                <TextBlock Classes="caption" Text="Đã đẩy hôm nay" FontSize="12.5" VerticalAlignment="Center" />
+                <Border Grid.Column="1" Grid.RowSpan="2" Classes="icon-tile success" VerticalAlignment="Top">
+                  <local:LineIcon Data="{StaticResource IconUpload}" />
+                </Border>
+                <TextBlock Grid.Row="1" Classes="metric" x:Name="SentMetric" Margin="0,6,0,0" />
+                <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="caption" x:Name="SentMetricHint" Margin="0,4,0,0" />
+              </Grid>
+            </Button>
+            <Button Grid.Column="3" Classes="metric" Tag="support" Click="OpenMetric" ToolTip.Tip="Mở Hỗ trợ">
+              <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                <TextBlock Classes="caption" Text="Thiết bị có lỗi" FontSize="12.5" VerticalAlignment="Center" />
+                <Border Grid.Column="1" Grid.RowSpan="2" Classes="icon-tile danger" VerticalAlignment="Top">
+                  <local:LineIcon Data="{StaticResource IconAlert}" />
+                </Border>
+                <TextBlock Grid.Row="1" Classes="metric" x:Name="ErrorMetric" Margin="0,6,0,0" />
+                <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="caption" x:Name="ErrorMetricHint" Margin="0,4,0,0" />
+              </Grid>
+            </Button>
+          </Grid>
+
+          <!-- Next step -->
+          <Border Grid.Row="1" Background="{DynamicResource AccentTint}" CornerRadius="10" Padding="18,14">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+              <Border Width="36" Height="36" CornerRadius="18" Background="{DynamicResource Surface}"
+                      TextElement.Foreground="{DynamicResource Accent}" VerticalAlignment="Center">
+                <local:LineIcon Data="{StaticResource IconArrowRight}" />
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                <TextBlock x:Name="OverviewActionTitle" Classes="title" />
+                <TextBlock x:Name="OverviewActionDescription" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+              </StackPanel>
+              <Button x:Name="OverviewActionButton" Grid.Column="2" Classes="action primary" VerticalAlignment="Center"
+                      Click="OpenOverviewAction" />
+            </Grid>
+          </Border>
+
+          <Border Grid.Row="2" Classes="card table" ClipToBounds="True">
+            <Grid RowDefinitions="60,36,*">
+              <Grid ColumnDefinitions="*,280" Margin="20,0">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <TextBlock Text="Thiết bị chấm công" Classes="title" />
+                  <Border Classes="pill">
+                    <TextBlock x:Name="OverviewCount" />
+                  </Border>
+                </StackPanel>
+                <TextBox x:Name="OverviewSearch" Grid.Column="1" Classes="search" VerticalAlignment="Center"
+                         PlaceholderText="Tìm thiết bị, cửa hàng hoặc IP" TextChanged="FilterOverview"
+                         AutomationProperties.Name="Tìm thiết bị, cửa hàng hoặc IP">
+                  <TextBox.InnerLeftContent>
+                    <local:LineIcon Data="{StaticResource IconSearch}" />
+                  </TextBox.InnerLeftContent>
+                </TextBox>
+              </Grid>
+              <Border Grid.Row="1" Classes="column-head">
+                <Grid ColumnDefinitions="1.3*,*,1.1*,80,1.4*,*">
+                  <TextBlock Text="THIẾT BỊ" />
+                  <TextBlock Grid.Column="1" Text="CỬA HÀNG" />
+                  <TextBlock Grid.Column="2" Text="TRẠNG THÁI" />
+                  <TextBlock Grid.Column="3" Text="LOG CHỜ" />
+                  <TextBlock Grid.Column="4" Text="LẦN TẢI CUỐI" />
+                  <TextBlock Grid.Column="5" Text="KẾT NỐI" />
+                </Grid>
+              </Border>
+              <ListBox x:Name="OverviewList" Grid.Row="2" Classes="table-rows">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="local:DeviceRow">
+                    <Border Classes="table-row">
+                      <Grid ColumnDefinitions="1.3*,*,1.1*,80,1.4*,*">
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock Text="{Binding Code}" Classes="strong" />
+                          <TextBlock Text="{Binding Name}" Classes="caption" IsVisible="{Binding HasName}" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{Binding Store}" />
+                        <Border Grid.Column="2" Classes="pill" Classes.success="{Binding IsOk}"
+                                Classes.danger="{Binding IsError}" ToolTip.Tip="{Binding Device.LastError}">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Ellipse />
+                            <TextBlock Text="{Binding Status}" />
+                          </StackPanel>
+                        </Border>
+                        <TextBlock Grid.Column="3" Text="{Binding Pending, StringFormat={}{0:N0}}" Classes="number" />
+                        <TextBlock Grid.Column="4" Text="{Binding LastReadText}" Classes="muted number" />
+                        <TextBlock Grid.Column="5" Text="{Binding Connection}" Classes="muted" ToolTip.Tip="{Binding Connection}" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <StackPanel Grid.Row="2" Classes="empty" IsVisible="{Binding #OverviewListEmpty.IsVisible}">
+                <local:LineIcon Data="{StaticResource IconDevice}" />
+                <TextBlock Classes="empty" x:Name="OverviewListEmpty" Text="Thiết bị sẽ xuất hiện ở đây sau khi được thêm." />
+              </StackPanel>
+            </Grid>
+          </Border>
+        </Grid>
+
+        <!-- Devices -->
+        <Grid x:Name="DevicePage" IsVisible="False" ColumnDefinitions="*,380" ColumnSpacing="16">
+          <Border Classes="card table" ClipToBounds="True">
+            <Grid RowDefinitions="60,36,*">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="20,0">
+                <TextBlock Text="Thiết bị đã cấu hình" Classes="title" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="action" VerticalAlignment="Center" Click="NewDevice">
+                  <StackPanel Classes="label">
+                    <local:LineIcon Data="{StaticResource IconPlus}" />
+                    <TextBlock Text="Thêm thiết bị" />
+                  </StackPanel>
+                </Button>
+              </Grid>
+              <Border Grid.Row="1" Classes="column-head">
+                <Grid ColumnDefinitions="1.3*,*,1.1*">
+                  <TextBlock Text="THIẾT BỊ" />
+                  <TextBlock Grid.Column="1" Text="CỬA HÀNG" />
+                  <TextBlock Grid.Column="2" Text="TRẠNG THÁI" />
+                </Grid>
+              </Border>
+              <ListBox x:Name="DeviceList" Grid.Row="2" Classes="table-rows" SelectionChanged="SelectDevice">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="local:DeviceRow">
+                    <Border Classes="table-row">
+                      <Grid ColumnDefinitions="1.3*,*,1.1*">
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock Text="{Binding Code}" Classes="strong" />
+                          <TextBlock Text="{Binding Connection}" Classes="caption" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{Binding Store}" />
+                        <Border Grid.Column="2" Classes="pill" Classes.success="{Binding IsOk}"
+                                Classes.danger="{Binding IsError}" ToolTip.Tip="{Binding Device.LastError}">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Ellipse />
+                            <TextBlock Text="{Binding Status}" />
+                          </StackPanel>
+                        </Border>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <StackPanel Grid.Row="2" Classes="empty" IsVisible="{Binding #DeviceListEmpty.IsVisible}">
+                <local:LineIcon Data="{StaticResource IconDevice}" />
+                <TextBlock Classes="empty" x:Name="DeviceListEmpty" Text="Chưa có thiết bị. Chọn Thêm thiết bị để bắt đầu." />
+              </StackPanel>
+            </Grid>
+          </Border>
+          <Border Classes="card" Grid.Column="1" VerticalAlignment="Top">
+            <Grid RowDefinitions="Auto,*,Auto">
+              <StackPanel Spacing="2" Margin="0,0,0,18">
+                <TextBlock x:Name="DeviceFormTitle" Text="Thiết bị mới" Classes="title" FontSize="16" />
+                <TextBlock x:Name="DeviceFormSubtitle" Classes="caption" Text="Điền thông tin rồi chọn Lưu thiết bị." />
+              </StackPanel>
+              <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="14">
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <StackPanel Classes="field">
+                      <Label Classes="field-label" Content="Mã thiết bị" Target="DeviceIdInput" />
+                      <TextBox x:Name="DeviceIdInput" AutomationProperties.Name="Mã thiết bị" PlaceholderText="VD: MAY-Q1-01" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Classes="field">
+                      <Label Classes="field-label" Content="Mã cửa hàng" Target="StoreInput" />
+                      <TextBox x:Name="StoreInput" AutomationProperties.Name="Mã cửa hàng" PlaceholderText="VD: CH-Q1" />
+                    </StackPanel>
+                  </Grid>
+                  <StackPanel Classes="field">
+                    <Label Classes="field-label" Content="Tên thiết bị" Target="DeviceNameInput" />
+                    <TextBox x:Name="DeviceNameInput" AutomationProperties.Name="Tên thiết bị" PlaceholderText="Tùy chọn" />
+                  </StackPanel>
+                  <StackPanel Classes="field">
+                    <Label Classes="field-label" Content="Nguồn dữ liệu" Target="SourceInput" />
+                    <ComboBox x:Name="SourceInput" AutomationProperties.Name="Nguồn dữ liệu"
+                              SelectedIndex="0" SelectionChanged="SelectSource">
+                      <ComboBoxItem>ZK / Ronald Jack · LAN TCP</ComboBoxItem>
+                      <ComboBoxItem>Tệp CSV</ComboBoxItem>
+                    </ComboBox>
+                  </StackPanel>
+                  <StackPanel x:Name="NetworkFields" Spacing="14">
+                    <StackPanel Classes="field">
+                      <Label Classes="field-label" Content="IP hoặc hostname" Target="AddressInput" />
+                      <TextBox x:Name="AddressInput" AutomationProperties.Name="IP hoặc hostname" PlaceholderText="VD: 192.168.1.201" />
+                    </StackPanel>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                      <StackPanel Classes="field">
+                        <Label Classes="field-label" Content="Cổng" Target="PortInput" />
+                        <NumericUpDown x:Name="PortInput" AutomationProperties.Name="Cổng"
+                                       Minimum="1" Maximum="65535" FormatString="0" Value="4370" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" Classes="field">
+                        <Label Classes="field-label" Content="Mật khẩu kết nối" Target="PasswordInput" />
+                        <TextBox x:Name="PasswordInput" PasswordChar="●" AutomationProperties.Name="Mật khẩu kết nối" PlaceholderText="Để trống nếu không có" />
+                      </StackPanel>
+                    </Grid>
+                  </StackPanel>
+                  <Border Classes="option-row">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                      <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Kích hoạt thiết bị" FontWeight="Medium" />
+                        <TextBlock Classes="hint" Text="Chỉ thiết bị đang kích hoạt mới được lấy log theo lịch." />
+                      </StackPanel>
+                      <ToggleSwitch x:Name="ActiveInput" Grid.Column="1" IsChecked="True"
+                                    AutomationProperties.Name="Kích hoạt thiết bị" />
+                    </Grid>
+                  </Border>
+                </StackPanel>
+              </ScrollViewer>
+              <Border Grid.Row="2" Classes="form-footer">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button x:Name="SaveDeviceButton" Classes="action primary" Click="SaveDevice">
+                    <StackPanel Classes="label">
+                      <local:LineIcon Data="{StaticResource IconSave}" />
+                      <TextBlock Text="Lưu thiết bị" />
+                    </StackPanel>
+                  </Button>
+                  <Button x:Name="TestDeviceButton" Classes="action" Click="TestDevice">
+                    <StackPanel Classes="label">
+                      <local:LineIcon Data="{StaticResource IconBolt}" />
+                      <TextBlock Text="Kiểm tra kết nối" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </Border>
+            </Grid>
+          </Border>
+        </Grid>
+
+        <!-- API and schedule -->
+        <ScrollViewer x:Name="ApiPage" IsVisible="False" HorizontalScrollBarVisibility="Disabled">
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="16" VerticalAlignment="Top">
+            <Border Classes="card">
+              <Grid RowDefinitions="Auto,*,Auto">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,0,0,18">
+                  <Border Classes="icon-tile">
+                    <local:LineIcon Data="{StaticResource IconApi}" />
+                  </Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="API chấm công" Classes="title" FontSize="16" />
+                    <TextBlock Classes="caption" Text="Nơi nhận log chấm công từ HOFFICE." />
+                  </StackPanel>
+                </Grid>
+                <StackPanel Grid.Row="1" Spacing="14">
+                  <StackPanel Classes="field">
+                    <Label Classes="field-label" Content="URL đồng bộ" Target="UrlInput" />
+                    <TextBox x:Name="UrlInput" AutomationProperties.Name="URL đồng bộ"
+                             PlaceholderText="https://…/timekeep/attendance/service" TextChanged="ApiUrlChanged" />
+                  </StackPanel>
+                  <StackPanel x:Name="OneOfficeKeyField" Classes="field">
+                    <Label Classes="field-label" Content="Mã bảo mật 1Office (key)" Target="OneOfficeKeyInput" />
+                    <TextBox x:Name="OneOfficeKeyInput" Classes="revealPasswordButton"
+                             AutomationProperties.Name="Mã bảo mật 1Office" PasswordChar="●" />
+                    <TextBlock Classes="hint" Text="Có thể để trống nếu URL 1Office đã chứa tham số key." />
+                  </StackPanel>
+                  <StackPanel x:Name="LegacyTokenField" Classes="field" IsVisible="False">
+                    <Label Classes="field-label" Content="API token (tùy chọn)" Target="TokenInput" />
+                    <TextBox x:Name="TokenInput" AutomationProperties.Name="API token tùy chọn" PasswordChar="●" />
+                  </StackPanel>
+                  <StackPanel Classes="field">
+                    <Label Classes="field-label" Content="Thời gian chờ (giây)" Target="TimeoutInput" />
+                    <NumericUpDown x:Name="TimeoutInput" AutomationProperties.Name="Thời gian chờ (giây)"
+                                   Minimum="1" Maximum="300" FormatString="0" />
+                  </StackPanel>
+                </StackPanel>
+                <Border Grid.Row="2" Classes="form-footer">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="action primary" Click="SaveApi">
+                      <StackPanel Classes="label">
+                        <local:LineIcon Data="{StaticResource IconSave}" />
+                        <TextBlock Text="Lưu API" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="action" Click="TestApi">
+                      <StackPanel Classes="label">
+                        <local:LineIcon Data="{StaticResource IconBolt}" />
+                        <TextBlock Text="Kiểm tra API" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Border>
+              </Grid>
+            </Border>
+            <Border Classes="card" Grid.Column="1">
+              <Grid RowDefinitions="Auto,*,Auto">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,0,0,18">
+                  <Border Classes="icon-tile success">
+                    <local:LineIcon Data="{StaticResource IconClock}" />
+                  </Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="Lịch đồng bộ" Classes="title" FontSize="16" />
+                    <TextBlock Classes="caption" Text="Tần suất lấy log từ máy và gửi lên API." />
+                  </StackPanel>
+                </Grid>
+                <StackPanel Grid.Row="1" Spacing="14">
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="14">
+                    <StackPanel Classes="field">
+                      <Label Classes="field-label" Content="Lấy log mỗi (phút)" Target="PollIntervalInput" />
+                      <NumericUpDown x:Name="PollIntervalInput" AutomationProperties.Name="Lấy log mỗi (phút)"
+                                     Minimum="1" Maximum="1440" FormatString="0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Classes="field">
+                      <Label Classes="field-label" Content="Đẩy log mỗi (phút)" Target="PushIntervalInput" />
+                      <NumericUpDown x:Name="PushIntervalInput" AutomationProperties.Name="Đẩy log mỗi (phút)"
+                                     Minimum="1" Maximum="1440" FormatString="0" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Classes="field">
+                      <Label Classes="field-label" Content="Số ngày đọc lùi" Target="ReadBackInput" />
+                      <NumericUpDown x:Name="ReadBackInput" AutomationProperties.Name="Số ngày đọc lùi"
+                                     Minimum="0" Maximum="365" FormatString="0" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="1" Classes="field">
+                      <Label Classes="field-label" Content="Số log mỗi lô" Target="BatchInput" />
+                      <NumericUpDown x:Name="BatchInput" AutomationProperties.Name="Số log mỗi lô"
+                                     Minimum="1" Maximum="5000" FormatString="0" />
+                    </StackPanel>
+                  </Grid>
+                  <Border Classes="option-row">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                      <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Tự động gửi log chờ" FontWeight="Medium" />
+                        <TextBlock Classes="hint" Text="Lịch hoạt động khi HOFFICE đang chạy, kể cả khi đóng cửa sổ." />
+                      </StackPanel>
+                      <ToggleSwitch x:Name="AutoPushInput" Grid.Column="1" AutomationProperties.Name="Tự động gửi log chờ" />
+                    </Grid>
+                  </Border>
+                </StackPanel>
+                <Border Grid.Row="2" Classes="form-footer">
+                  <Button Classes="action primary" Click="SaveSchedule" HorizontalAlignment="Left">
+                    <StackPanel Classes="label">
+                      <local:LineIcon Data="{StaticResource IconSave}" />
+                      <TextBlock Text="Lưu lịch" />
+                    </StackPanel>
+                  </Button>
+                </Border>
+              </Grid>
+            </Border>
+          </Grid>
+        </ScrollViewer>
+
+        <!-- Pending logs -->
+        <Border x:Name="PendingPage" IsVisible="False" Classes="card table" ClipToBounds="True">
+          <Grid RowDefinitions="64,Auto,36,*,52">
+            <Grid ColumnDefinitions="*,Auto" Margin="20,0" ColumnSpacing="12">
+              <TextBox x:Name="PendingSearch" Classes="search" PlaceholderText="Tìm mã nhân viên, máy, cửa hàng, ngày giờ"
+                       AutomationProperties.Name="Tìm mã nhân viên, máy, cửa hàng, ngày giờ"
+                       TextChanged="FilterPending" VerticalAlignment="Center" MaxWidth="400" HorizontalAlignment="Left">
+                <TextBox.InnerLeftContent>
+                  <local:LineIcon Data="{StaticResource IconSearch}" />
+                </TextBox.InnerLeftContent>
+              </TextBox>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button x:Name="EditPendingButton" Classes="action" IsEnabled="False" Click="EditPending">
+                  <StackPanel Classes="label">
+                    <local:LineIcon Data="{StaticResource IconEdit}" />
+                    <TextBlock Text="Sửa giờ" />
+                  </StackPanel>
+                </Button>
+                <Button x:Name="PushSelectedButton" Classes="action" IsEnabled="False" Click="PushSelected">
+                  <StackPanel Classes="label">
+                    <local:LineIcon Data="{StaticResource IconSend}" />
+                    <TextBlock Text="Đẩy log đã chọn" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </Grid>
+            <Border Grid.Row="2" Classes="column-head">
+              <Grid ColumnDefinitions="160,120,120,110,80,*">
+                <TextBlock Text="THỜI GIAN CHẤM" />
+                <TextBlock Grid.Column="1" Text="MÃ NHÂN VIÊN" />
+                <TextBlock Grid.Column="2" Text="THIẾT BỊ" />
+                <TextBlock Grid.Column="3" Text="CỬA HÀNG" />
+                <TextBlock Grid.Column="4" Text="LẦN GỬI" />
+                <TextBlock Grid.Column="5" Text="LỖI GỬI" />
+              </Grid>
+            </Border>
+            <ListBox x:Name="PendingList" Grid.Row="3" Classes="table-rows" SelectionChanged="PendingSelectionChanged">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="models:PendingLog">
+                  <Border Classes="table-row">
+                    <Grid ColumnDefinitions="160,120,120,110,80,*">
+                      <TextBlock Text="{Binding PunchTime}" Classes="number" />
+                      <TextBlock Grid.Column="1" Text="{Binding EmployeeCode}" Classes="strong" />
+                      <TextBlock Grid.Column="2" Text="{Binding DeviceId}" Classes="muted" />
+                      <TextBlock Grid.Column="3" Text="{Binding StoreCode}" Classes="muted" />
+                      <Border Grid.Column="4" Classes="pill" Padding="9,2"
+                              Classes.danger="{Binding LastError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <TextBlock Text="{Binding RetryCount}" />
+                      </Border>
+                      <TextBlock Grid.Column="5" Text="{Binding LastError}" Classes="error" ToolTip.Tip="{Binding LastError}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <StackPanel Grid.Row="3" Classes="empty" IsVisible="{Binding #PendingListEmpty.IsVisible}">
+              <local:LineIcon Data="{StaticResource IconInbox}" />
+              <TextBlock Classes="empty" x:Name="PendingListEmpty" Text="Chưa có log chờ đẩy." />
+            </StackPanel>
+            <Border Grid.Row="4" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="20,0">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                <TextBlock x:Name="PendingPageLabel" Classes="caption" VerticalAlignment="Center" FontWeight="Medium" />
+                <TextBlock x:Name="PendingSelection" Grid.Column="1" Classes="caption" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" Text="Chọn một dòng để sửa giờ hoặc đẩy riêng." />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Button x:Name="PreviousPendingButton" Classes="action" Height="32" Padding="10,0" Click="PreviousPendingPage"
+                          ToolTip.Tip="Trang trước" AutomationProperties.Name="Trang trước">
+                    <StackPanel Classes="label">
+                      <local:LineIcon Data="{StaticResource IconChevronLeft}" />
+                      <TextBlock Text="Trước" />
+                    </StackPanel>
+                  </Button>
+                  <Button x:Name="NextPendingButton" Classes="action" Height="32" Padding="10,0" Click="NextPendingPage"
+                          ToolTip.Tip="Trang sau" AutomationProperties.Name="Trang sau">
+                    <StackPanel Classes="label">
+                      <TextBlock Text="Sau" />
+                      <local:LineIcon Data="{StaticResource IconChevronRight}" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </Grid>
+            </Border>
+          </Grid>
+        </Border>
+
+        <!-- History -->
+        <Border x:Name="HistoryPage" IsVisible="False" Classes="card table" ClipToBounds="True">
+          <Grid RowDefinitions="60,36,*">
+            <TextBlock Text="Các lượt đồng bộ gần đây" Classes="title" Margin="20,0" VerticalAlignment="Center" />
+            <Border Grid.Row="1" Classes="column-head">
+              <Grid ColumnDefinitions="160,120,120,72,72,60,*">
+                <TextBlock Text="THỜI GIAN" />
+                <TextBlock Grid.Column="1" Text="THIẾT BỊ" />
+                <TextBlock Grid.Column="2" Text="KẾT QUẢ" />
+                <TextBlock Grid.Column="3" Text="ĐÃ ĐỌC" />
+                <TextBlock Grid.Column="4" Text="ĐÃ GỬI" />
+                <TextBlock Grid.Column="5" Text="LỖI" />
+                <TextBlock Grid.Column="6" Text="THÔNG BÁO" />
+              </Grid>
+            </Border>
+            <ListBox x:Name="HistoryList" Grid.Row="2" Classes="table-rows">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="local:HistoryRow">
+                  <Border Classes="table-row">
+                    <Grid ColumnDefinitions="160,120,120,72,72,60,*">
+                      <TextBlock Text="{Binding Log.FinishedAt}" Classes="number" />
+                      <TextBlock Grid.Column="1" Text="{Binding Log.DeviceId}" Classes="strong" />
+                      <Border Grid.Column="2" Classes="pill" Classes.success="{Binding IsSuccess}"
+                              Classes.warning="{Binding IsWarning}" Classes.danger="{Binding IsFailed}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <Ellipse />
+                          <TextBlock Text="{Binding Result}" />
+                        </StackPanel>
+                      </Border>
+                      <TextBlock Grid.Column="3" Text="{Binding Log.TotalRead, StringFormat={}{0:N0}}" Classes="number" />
+                      <TextBlock Grid.Column="4" Text="{Binding Log.TotalSent, StringFormat={}{0:N0}}" Classes="number" />
+                      <TextBlock Grid.Column="5" Text="{Binding Log.TotalFailed, StringFormat={}{0:N0}}" Classes="number"
+                                 Classes.error="{Binding HasFailures}" />
+                      <TextBlock Grid.Column="6" Text="{Binding Log.ErrorMessage}" Classes="muted" ToolTip.Tip="{Binding Log.ErrorMessage}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <StackPanel Grid.Row="2" Classes="empty" IsVisible="{Binding #HistoryListEmpty.IsVisible}">
+              <local:LineIcon Data="{StaticResource IconHistory}" />
+              <TextBlock Classes="empty" x:Name="HistoryListEmpty" Text="Chưa có lần đồng bộ nào." />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- Support -->
+        <Border x:Name="SupportPage" IsVisible="False" Classes="card table" ClipToBounds="True">
+          <Grid RowDefinitions="60,36,*">
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="20,0" VerticalAlignment="Center">
+              <TextBlock Text="Lỗi đồng bộ gần đây" Classes="title" />
+            </StackPanel>
+            <Border Grid.Row="1" Classes="column-head">
+              <Grid ColumnDefinitions="160,110,120,*">
+                <TextBlock Text="THỜI GIAN" />
+                <TextBlock Grid.Column="1" Text="LOẠI" />
+                <TextBlock Grid.Column="2" Text="THIẾT BỊ" />
+                <TextBlock Grid.Column="3" Text="THÔNG BÁO" />
+              </Grid>
+            </Border>
+            <ListBox x:Name="ErrorList" Grid.Row="2" Classes="table-rows">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="local:ErrorRow">
+                  <Border Classes="table-row">
+                    <Grid ColumnDefinitions="160,110,120,*">
+                      <TextBlock Text="{Binding Error.CreatedAt}" Classes="number" />
+                      <Border Grid.Column="1" Classes="pill" Classes.danger="{Binding IsDevice}" Classes.warning="{Binding IsApi}">
+                        <TextBlock Text="{Binding Kind}" />
+                      </Border>
+                      <TextBlock Grid.Column="2" Text="{Binding Error.DeviceId}" Classes="strong" />
+                      <TextBlock Grid.Column="3" Text="{Binding Error.Message}" ToolTip.Tip="{Binding Detail}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <StackPanel Grid.Row="2" Classes="empty" IsVisible="{Binding #ErrorListEmpty.IsVisible}">
+              <local:LineIcon Data="{StaticResource IconCheck}" />
+              <TextBlock Classes="empty" x:Name="ErrorListEmpty" Text="Chưa có lỗi đồng bộ." />
+            </StackPanel>
+          </Grid>
+        </Border>
+      </Grid>
+
+      <!-- Status bar -->
+      <Border Grid.Row="2" Padding="28,10" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"
+              Background="{DynamicResource Surface}">
+        <Grid ColumnDefinitions="8,*,Auto" ColumnSpacing="10">
+          <Ellipse x:Name="StatusIndicator" Fill="{DynamicResource Success}" Width="8" Height="8"
+                   VerticalAlignment="Center" />
+          <TextBlock x:Name="StatusText" Grid.Column="1" Classes="caption" Text="Sẵn sàng" TextWrapping="Wrap" />
+          <TextBlock x:Name="DeviceActivityText" Grid.Column="2" Classes="caption" Foreground="{DynamicResource Warning}" IsVisible="False" />
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

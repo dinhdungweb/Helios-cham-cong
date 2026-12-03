@@ -1,5 +1,6 @@
 using System.Globalization;
 using Helios.Attendance.Core.Models;
+using Helios.Attendance.Core.Sync;
 using Microsoft.Data.Sqlite;
 
 namespace Helios.Attendance.Core.Data;
@@ -10,13 +11,11 @@ public sealed class AttendanceSyncStore
 
     public AttendanceSyncStore(string? databasePath = null)
     {
-        _databasePath = databasePath ?? AppPaths.DatabasePath;
+        _databasePath = Path.GetFullPath(databasePath ?? AppPaths.DatabasePath);
     }
 
     public void Initialize()
     {
-        AppPaths.EnsureDirectories();
-
         using var connection = OpenConnection();
         using var command = connection.CreateCommand();
         command.CommandText = """
@@ -69,6 +68,23 @@ public sealed class AttendanceSyncStore
                 created_at TEXT,
                 updated_at TEXT,
                 UNIQUE(device_id, employee_code, punch_time)
+            );
+
+            CREATE TABLE IF NOT EXISTS punch_time_corrections (
+                device_id TEXT NOT NULL,
+                employee_code TEXT NOT NULL,
+                original_time TEXT NOT NULL,
+                corrected_time TEXT NOT NULL,
+                PRIMARY KEY (device_id, employee_code, original_time),
+                UNIQUE (device_id, employee_code, corrected_time)
+            );
+
+            CREATE TABLE IF NOT EXISTS oneoffice_sent (
+                destination TEXT NOT NULL,
+                device_id TEXT NOT NULL,
+                employee_code TEXT NOT NULL,
+                punch_time TEXT NOT NULL,
+                PRIMARY KEY (destination, device_id, employee_code, punch_time)
             );
 
             CREATE TABLE IF NOT EXISTS app_errors (
@@ -137,19 +153,128 @@ public sealed class AttendanceSyncStore
 
     public ApiSettings GetApiSettings()
     {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT key, COALESCE(value, '') FROM settings
+            WHERE key IN ('api_url', 'api_token', 'oneoffice_key', 'api_timeout_seconds');
+            """;
+        using var reader = command.ExecuteReader();
+        var values = new Dictionary<string, string>();
+        while (reader.Read())
+        {
+            values.Add(reader.GetString(0), reader.GetString(1));
+        }
+
         return new ApiSettings
         {
-            ApiUrl = GetSetting("api_url"),
-            ApiToken = GetSetting("api_token"),
-            TimeoutSeconds = GetSettingInt("api_timeout_seconds", 30)
+            ApiUrl = values.GetValueOrDefault("api_url", string.Empty),
+            ApiToken = values.GetValueOrDefault("api_token", string.Empty),
+            OneOfficeKey = values.GetValueOrDefault("oneoffice_key", string.Empty),
+            TimeoutSeconds = int.TryParse(values.GetValueOrDefault("api_timeout_seconds"), out var timeout) ? timeout : 30
         };
     }
 
     public void SaveApiSettings(ApiSettings settings)
     {
-        SaveSetting("api_url", settings.ApiUrl.Trim());
-        SaveSetting("api_token", settings.ApiToken.Trim());
-        SaveSetting("api_timeout_seconds", Math.Max(1, settings.TimeoutSeconds).ToString(CultureInfo.InvariantCulture));
+        using var connection = OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        SaveSetting(connection, transaction, "api_url", settings.ApiUrl.Trim());
+        SaveSetting(connection, transaction, "api_token", settings.ApiToken.Trim());
+        SaveSetting(connection, transaction, "oneoffice_key", settings.OneOfficeKey.Trim());
+        SaveSetting(connection, transaction, "api_timeout_seconds",
+            Math.Max(1, settings.TimeoutSeconds).ToString(CultureInfo.InvariantCulture));
+        transaction.Commit();
+    }
+
+    internal FileStream? TryAcquirePendingChange()
+    {
+        try
+        {
+            return new FileStream(_databasePath + ".oneoffice-push.lock",
+                FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
+    internal async Task WaitForOneOfficeRequestSlotAsync(CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (TryReserveOneOfficeRequest())
+            {
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
+        }
+    }
+
+    private bool TryReserveOneOfficeRequest()
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO settings (key, value, updated_at)
+            VALUES ('oneoffice_last_request', $now, $updated_at)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+            WHERE CAST(settings.value AS INTEGER) <= $earliest OR CAST(settings.value AS INTEGER) > $now;
+            """;
+        var now = DateTimeOffset.UtcNow;
+        command.Parameters.AddWithValue("$now", now.ToUnixTimeMilliseconds());
+        command.Parameters.AddWithValue("$earliest", now.Subtract(OneOfficeAttendanceApi.MinimumRequestInterval).ToUnixTimeMilliseconds());
+        command.Parameters.AddWithValue("$updated_at", DateTimeText.Format(now.UtcDateTime));
+        return command.ExecuteNonQuery() == 1;
+    }
+
+    internal void RemoveAcknowledgedOneOfficeLogs(string destination, int? pendingId = null)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            DELETE FROM pending_logs
+            WHERE ($pending_id IS NULL OR id = $pending_id) AND EXISTS (
+                SELECT 1 FROM oneoffice_sent
+                WHERE destination = $destination
+                  AND device_id = pending_logs.device_id
+                  AND employee_code = pending_logs.employee_code
+                  AND punch_time = pending_logs.punch_time);
+            """;
+        command.Parameters.AddWithValue("$pending_id", (object?)pendingId ?? DBNull.Value);
+        command.Parameters.AddWithValue("$destination", destination);
+        command.ExecuteNonQuery();
+    }
+
+    internal void AcknowledgeOneOfficeLogs(string destination, IEnumerable<PendingLog> logs)
+    {
+        using var connection = OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT OR IGNORE INTO oneoffice_sent (destination, device_id, employee_code, punch_time)
+            VALUES ($destination, $device_id, $employee_code, $punch_time);
+            DELETE FROM pending_logs WHERE id = $id;
+            """;
+        command.Parameters.AddWithValue("$destination", destination);
+        var device = command.Parameters.Add("$device_id", SqliteType.Text);
+        var employee = command.Parameters.Add("$employee_code", SqliteType.Text);
+        var time = command.Parameters.Add("$punch_time", SqliteType.Text);
+        var id = command.Parameters.Add("$id", SqliteType.Integer);
+        foreach (var log in logs)
+        {
+            device.Value = log.DeviceId;
+            employee.Value = log.EmployeeCode;
+            time.Value = log.PunchTime;
+            id.Value = log.Id;
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
     }
 
     public int GetSyncIntervalMinutes() => GetPollIntervalMinutes();
@@ -221,9 +346,15 @@ public sealed class AttendanceSyncStore
 
     public void SaveDevice(Device device)
     {
-        var now = DateTimeText.Now();
         using var connection = OpenConnection();
+        SaveDevice(connection, transaction: null, device);
+    }
+
+    private static void SaveDevice(SqliteConnection connection, SqliteTransaction? transaction, Device device)
+    {
+        var now = DateTimeText.Now();
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = """
             INSERT INTO devices (
                 device_id,
@@ -442,6 +573,138 @@ public sealed class AttendanceSyncStore
         return ReadPendingLogs(command);
     }
 
+    public (IReadOnlyList<PendingLog> Items, int Total) SearchPendingLogs(
+        string? query, int limit = 200, int offset = 0, DateTime? from = null, DateTime? until = null,
+        string? employeeCode = null)
+    {
+        using var connection = OpenConnection();
+        connection.CreateFunction("contains_ci", (string? value, string term) =>
+            value?.Contains(term, StringComparison.OrdinalIgnoreCase) == true);
+        using var transaction = connection.BeginTransaction(deferred: true);
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        var predicates = new List<string>();
+        var terms = (query ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        for (var i = 0; i < terms.Length; i++)
+        {
+            var parameter = $"$term{i}";
+            var term = terms[i];
+            command.Parameters.AddWithValue(parameter, term);
+            var match = $"contains_ci(employee_code, {parameter}) OR contains_ci(device_id, {parameter}) OR contains_ci(store_code, {parameter})";
+            if (term.Any(char.IsAsciiDigit) && term.All(ch => char.IsAsciiDigit(ch) || ch is ':' or '/' or '-') &&
+                term.Any(ch => ch is ':' or '/' or '-'))
+            {
+                match += $" OR contains_ci(punch_time, {parameter}) OR contains_ci(strftime('%d/%m/%Y %H:%M:%S', punch_time), {parameter})";
+            }
+
+            predicates.Add($"({match})");
+        }
+
+        if (!string.IsNullOrWhiteSpace(employeeCode))
+        {
+            predicates.Add("contains_ci(employee_code, $employee)");
+            command.Parameters.AddWithValue("$employee", employeeCode.Trim());
+        }
+
+        if (from.HasValue)
+        {
+            predicates.Add("punch_time >= $from");
+            command.Parameters.AddWithValue("$from", DateTimeText.Format(from.Value));
+        }
+
+        if (until.HasValue)
+        {
+            predicates.Add("punch_time < $until");
+            command.Parameters.AddWithValue("$until", DateTimeText.Format(until.Value));
+        }
+
+        var filter = predicates.Count == 0 ? string.Empty : " WHERE " + string.Join(" AND ", predicates);
+        command.CommandText = "SELECT COUNT(*) FROM pending_logs" + filter;
+        var total = Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+        command.CommandText = "SELECT * FROM pending_logs" + filter + " ORDER BY punch_time DESC, id DESC LIMIT $limit OFFSET $offset";
+        command.Parameters.AddWithValue("$limit", limit);
+        command.Parameters.AddWithValue("$offset", offset);
+        var items = ReadPendingLogs(command);
+        transaction.Commit();
+        return (items, total);
+    }
+
+    public PendingLog? GetPendingLog(int id)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT * FROM pending_logs WHERE id = $id";
+        command.Parameters.AddWithValue("$id", id);
+        return ReadPendingLogs(command).SingleOrDefault();
+    }
+
+    public void UpdatePendingPunchTime(PendingLog log, DateTime newTime)
+    {
+        using var pendingChange = TryAcquirePendingChange()
+            ?? throw new InvalidOperationException("App đang đẩy log. Hãy đợi lượt đẩy kết thúc rồi sửa giờ.");
+        var destination = GetOneOfficeDestination();
+        var corrected = DateTimeText.Format(newTime);
+        if (corrected == log.PunchTime)
+        {
+            return;
+        }
+
+        using var connection = OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.Parameters.AddWithValue("$id", log.Id);
+        command.Parameters.AddWithValue("$device", log.DeviceId);
+        command.Parameters.AddWithValue("$employee", log.EmployeeCode);
+        command.Parameters.AddWithValue("$previous", log.PunchTime);
+        command.Parameters.AddWithValue("$corrected", corrected);
+        command.Parameters.AddWithValue("$destination", (object?)destination ?? DBNull.Value);
+        command.CommandText = """
+            SELECT EXISTS(
+                SELECT 1 FROM pending_logs WHERE device_id = $device AND employee_code = $employee
+                  AND punch_time = $corrected AND id <> $id
+                UNION ALL
+                SELECT 1 FROM punch_time_corrections WHERE device_id = $device AND employee_code = $employee
+                  AND corrected_time <> $previous AND (original_time = $corrected OR corrected_time = $corrected)
+                UNION ALL
+                SELECT 1 FROM oneoffice_sent WHERE destination = $destination AND device_id = $device
+                  AND employee_code = $employee AND punch_time = $corrected
+            );
+            """;
+        if (Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) != 0)
+        {
+            throw new InvalidOperationException("Nhân viên này đã có log của thiết bị tại thời điểm đó.");
+        }
+
+        command.CommandText = """
+            UPDATE pending_logs
+            SET punch_time = $corrected, updated_at = $now, retry_count = 0, last_error = ''
+            WHERE id = $id AND device_id = $device AND employee_code = $employee AND punch_time = $previous;
+            """;
+        command.Parameters.AddWithValue("$now", DateTimeText.Now());
+        if (command.ExecuteNonQuery() != 1)
+        {
+            throw new InvalidOperationException("Log đã được gửi hoặc thay đổi. Hãy tải lại danh sách.");
+        }
+
+        // A later poll still reports the unedited time from the terminal.
+        command.CommandText = """
+            INSERT INTO punch_time_corrections (device_id, employee_code, original_time, corrected_time)
+            VALUES ($device, $employee, COALESCE((
+                SELECT original_time FROM punch_time_corrections
+                WHERE device_id = $device AND employee_code = $employee AND corrected_time = $previous
+            ), $previous), $corrected)
+            ON CONFLICT(device_id, employee_code, original_time)
+            DO UPDATE SET corrected_time = excluded.corrected_time;
+
+            DELETE FROM punch_time_corrections
+            WHERE device_id = $device AND employee_code = $employee
+              AND original_time = $corrected AND corrected_time = $corrected;
+            """;
+        command.ExecuteNonQuery();
+        transaction.Commit();
+    }
+
     public IReadOnlyList<PendingLog> GetPendingLogsByDevice(string deviceId, int limit = 500)
     {
         using var connection = OpenConnection();
@@ -458,13 +721,40 @@ public sealed class AttendanceSyncStore
         return ReadPendingLogs(command);
     }
 
+    private string? GetOneOfficeDestination()
+    {
+        var settings = GetApiSettings();
+        return ApiSettings.IsOneOfficeUrl(settings.ApiUrl)
+            ? new OneOfficeAttendanceApi(new Uri(settings.ApiUrl), settings.OneOfficeKey).Destination
+            : null;
+    }
+
     public void UpsertPendingLogs(IEnumerable<AttendancePunch> logs, string error)
     {
+        var destination = GetOneOfficeDestination();
         using var connection = OpenConnection();
         using var transaction = connection.BeginTransaction();
         foreach (var log in logs)
         {
-            UpsertPendingLog(connection, transaction, log, error);
+            UpsertPendingLog(connection, transaction, log, error, destination);
+        }
+
+        transaction.Commit();
+    }
+
+    public void ImportPendingLogs(IEnumerable<Device> devices, IEnumerable<AttendancePunch> logs)
+    {
+        var destination = GetOneOfficeDestination();
+        using var connection = OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        foreach (var device in devices)
+        {
+            SaveDevice(connection, transaction, device);
+        }
+
+        foreach (var log in logs)
+        {
+            UpsertPendingLog(connection, transaction, log, "Chờ đẩy lên web.", destination);
         }
 
         transaction.Commit();
@@ -524,6 +814,8 @@ public sealed class AttendanceSyncStore
 
     public void ClearAllPendingLogs()
     {
+        using var pendingChange = TryAcquirePendingChange()
+            ?? throw new InvalidOperationException("App đang đẩy log. Hãy đợi lượt đẩy kết thúc rồi xóa.");
         using var connection = OpenConnection();
         using var command = connection.CreateCommand();
         command.CommandText = "DELETE FROM pending_logs";
@@ -590,7 +882,14 @@ public sealed class AttendanceSyncStore
 
     private SqliteConnection OpenConnection()
     {
-        AppPaths.EnsureDirectories();
+        if (_databasePath == AppPaths.DatabasePath)
+        {
+            AppPaths.EnsureDirectories();
+        }
+        else
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_databasePath)!);
+        }
         var builder = new SqliteConnectionStringBuilder
         {
             DataSource = _databasePath,
@@ -653,7 +952,13 @@ public sealed class AttendanceSyncStore
     private void SaveSetting(string key, string value)
     {
         using var connection = OpenConnection();
+        SaveSetting(connection, null, key, value);
+    }
+
+    private static void SaveSetting(SqliteConnection connection, SqliteTransaction? transaction, string key, string value)
+    {
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = """
             INSERT INTO settings (key, value, updated_at)
             VALUES ($key, $value, $updated_at)
@@ -738,12 +1043,19 @@ public sealed class AttendanceSyncStore
         SqliteConnection connection,
         SqliteTransaction transaction,
         AttendancePunch log,
-        string error)
+        string error,
+        string? destination)
     {
         var now = DateTimeText.Now();
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
+            WITH effective_time AS (
+                SELECT COALESCE((
+                    SELECT corrected_time FROM punch_time_corrections
+                    WHERE device_id = $device_id AND employee_code = $employee_code AND original_time = $punch_time
+                ), $punch_time) AS value
+            )
             INSERT INTO pending_logs (
                 device_id,
                 store_code,
@@ -756,24 +1068,29 @@ public sealed class AttendanceSyncStore
                 created_at,
                 updated_at
             )
-            VALUES (
+            SELECT
                 $device_id,
                 $store_code,
                 $employee_code,
-                $punch_time,
+                effective_time.value,
                 $verify_type,
                 $raw_payload,
                 0,
                 $last_error,
                 $now,
                 $now
-            )
+            FROM effective_time
+            WHERE $destination IS NULL OR NOT EXISTS (
+                SELECT 1 FROM oneoffice_sent
+                WHERE destination = $destination AND device_id = $device_id
+                  AND employee_code = $employee_code AND punch_time = effective_time.value)
             ON CONFLICT(device_id, employee_code, punch_time) DO UPDATE SET
                 store_code = excluded.store_code,
                 verify_type = excluded.verify_type,
                 raw_payload = excluded.raw_payload,
                 updated_at = excluded.updated_at;
             """;
+        command.Parameters.AddWithValue("$destination", (object?)destination ?? DBNull.Value);
         command.Parameters.AddWithValue("$device_id", log.DeviceId);
         command.Parameters.AddWithValue("$store_code", log.StoreCode);
         command.Parameters.AddWithValue("$employee_code", log.EmployeeCode);

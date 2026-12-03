@@ -17,14 +17,14 @@ public static class ServiceInstaller
         return principal.IsInRole(WindowsBuiltInRole.Administrator);
     }
 
-    public static void InstallOrUpdateService()
+    public static void InstallOrUpdateService(string? executablePath = null)
     {
         if (!IsAdministrator())
         {
             throw new InvalidOperationException("Cần quyền Administrator để cài Windows Service.");
         }
 
-        var executablePath = Environment.ProcessPath;
+        executablePath ??= Environment.ProcessPath;
         if (string.IsNullOrWhiteSpace(executablePath) || !File.Exists(executablePath))
         {
             throw new FileNotFoundException("Không xác định được file app để đăng ký service.", executablePath);
@@ -32,6 +32,7 @@ public static class ServiceInstaller
 
         StopServiceIfExists();
         DeleteServiceIfExists();
+        GrantUsersDataAccess();
 
         RunSc(
             "create",
@@ -47,6 +48,16 @@ public static class ServiceInstaller
             "description",
             AppPaths.ServiceName,
             "Đồng bộ dữ liệu máy chấm công HELIOS lên web.");
+
+        // Restart automatically if the service process ever stops unexpectedly.
+        RunSc(
+            "failure",
+            AppPaths.ServiceName,
+            "reset=",
+            "86400",
+            "actions=",
+            "restart/10000/restart/30000/restart/60000");
+        RunSc("failureflag", AppPaths.ServiceName, "1");
 
         using var service = new ServiceController(AppPaths.ServiceName);
         service.Start();
@@ -90,6 +101,11 @@ public static class ServiceInstaller
     public static void LaunchElevatedInstall()
     {
         LaunchElevated("--install-service", "cài service");
+    }
+
+    public static void LaunchElevatedAppInstall(string installDirectory)
+    {
+        LaunchElevated($"--install-app \"{installDirectory}\"", "Cài app");
     }
 
     public static void LaunchElevatedUninstall()
@@ -143,7 +159,7 @@ public static class ServiceInstaller
         }
     }
 
-    private static void StopServiceIfExists()
+    public static void StopServiceIfExists()
     {
         if (!IsServiceInstalled())
         {
@@ -185,6 +201,30 @@ public static class ServiceInstaller
             {
                 service.Dispose();
             }
+        }
+    }
+
+    /// <summary>
+    /// The service runs as LocalSystem, so files it creates in ProgramData are read-only for normal users.
+    /// Give the built-in Users group modify rights so the app can always write the shared database.
+    /// </summary>
+    private static void GrantUsersDataAccess()
+    {
+        try
+        {
+            AppPaths.EnsureDirectories();
+            using var process = Process.Start(new ProcessStartInfo
+            {
+                FileName = "icacls.exe",
+                ArgumentList = { AppPaths.DataDirectory, "/grant", "*S-1-5-32-545:(OI)(CI)M", "/T", "/C", "/Q" },
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            process?.WaitForExit(30000);
+        }
+        catch
+        {
+            // Not fatal: the service still works; only a non-admin app may lack write access.
         }
     }
 

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>HeliosAttendanceMac</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Helios.Attendance.Core/Helios.Attendance.Core.csproj" />
+    <Compile Include="../Helios.Attendance.Presentation/AttendancePalette.cs" Link="AttendancePalette.cs" />
+    <Compile Include="../Helios.Attendance.Presentation/OverviewAction.cs" Link="OverviewAction.cs" />
+    <AvaloniaResource Include="../Helios.Attendance.Presentation/hoffice.png" Link="Assets/hoffice.png" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
+    <None Update="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

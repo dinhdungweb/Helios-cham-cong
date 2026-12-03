@@ -24,12 +24,13 @@ public sealed class ServiceWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _store.Initialize();
+        await InitializeStoreAsync(stoppingToken);
         var nextPollAt = DateTimeOffset.MinValue;
         var nextPushAt = DateTimeOffset.MinValue;
 
         while (!stoppingToken.IsCancellationRequested)
         {
+            var autoPushEnabled = false;
             try
             {
                 var now = DateTimeOffset.Now;
@@ -51,7 +52,7 @@ public sealed class ServiceWorker : BackgroundService
                     nextPollAt = DateTimeOffset.Now.AddMinutes(_store.GetPollIntervalMinutes());
                 }
 
-                var autoPushEnabled = _store.GetAutoPushEnabled();
+                autoPushEnabled = _store.GetAutoPushEnabled();
                 if (autoPushEnabled && now >= nextPushAt)
                 {
                     var pushResult = await engine.PushPendingAsync(
@@ -79,10 +80,17 @@ public sealed class ServiceWorker : BackgroundService
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Unhandled service sync error");
-                _store.InsertAppError("SERVICE_ERROR", string.Empty, ex.Message, ex.ToString());
+                try
+                {
+                    _store.InsertAppError("SERVICE_ERROR", string.Empty, ex.Message, ex.ToString());
+                }
+                catch (Exception logError)
+                {
+                    _logger.LogError(logError, "Could not record service error");
+                }
             }
 
-            var nextDueAt = _store.GetAutoPushEnabled()
+            var nextDueAt = autoPushEnabled
                 ? Min(nextPollAt, nextPushAt)
                 : nextPollAt;
             var delay = nextDueAt - DateTimeOffset.Now;
@@ -97,6 +105,24 @@ public sealed class ServiceWorker : BackgroundService
             }
 
             await Task.Delay(delay, stoppingToken);
+        }
+    }
+
+    private async Task InitializeStoreAsync(CancellationToken stoppingToken)
+    {
+        // The database may be briefly locked or unavailable at boot; keep the service alive and retry.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                _store.Initialize();
+                return;
+            }
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+            {
+                _logger.LogError(ex, "Database initialization failed (attempt {Attempt})", attempt);
+                await Task.Delay(TimeSpan.FromSeconds(Math.Min(60, attempt * 5)), stoppingToken);
+            }
         }
     }
 

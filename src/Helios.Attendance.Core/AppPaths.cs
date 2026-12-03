@@ -6,7 +6,9 @@ public static class AppPaths
     public const string ServiceName = "HeliosAttendanceSyncService";
 
     public static string DataDirectory =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), AppName);
+        Path.Combine(Environment.GetFolderPath(OperatingSystem.IsMacOS()
+            ? Environment.SpecialFolder.ApplicationData
+            : Environment.SpecialFolder.CommonApplicationData), AppName);
 
     public static string DatabasePath => Path.Combine(DataDirectory, "attendance_sync.db");
 

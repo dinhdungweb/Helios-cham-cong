@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Helios.Attendance.Core.Data;
 using Helios.Attendance.Core.Models;
 
 namespace Helios.Attendance.Core.Sync;
@@ -15,11 +16,22 @@ public sealed class AttendanceApiClient
     };
 
     private readonly ApiSettings _settings;
+    private readonly AttendanceSyncStore? _store;
+    private readonly OneOfficeAttendanceApi? _oneOffice;
 
-    public AttendanceApiClient(ApiSettings settings)
+    public AttendanceApiClient(ApiSettings settings, AttendanceSyncStore? store = null)
     {
         _settings = settings;
+        _store = store;
+        if (ApiSettings.IsOneOfficeUrl(settings.ApiUrl))
+        {
+            _oneOffice = new OneOfficeAttendanceApi(new Uri(settings.ApiUrl), settings.OneOfficeKey);
+        }
     }
+
+    internal string? OneOfficeDestination => _oneOffice?.Destination;
+
+    internal int MaxBatchSize => _oneOffice is null ? int.MaxValue : OneOfficeAttendanceApi.MaxBatchSize;
 
     public Task<ApiSyncResult> TestAsync(CancellationToken cancellationToken)
     {
@@ -65,37 +77,45 @@ public sealed class AttendanceApiClient
 
         try
         {
-            using var httpClient = new HttpClient
+            using var httpClient = new HttpClient(new HttpClientHandler { AllowAutoRedirect = _oneOffice is null })
             {
                 Timeout = TimeSpan.FromSeconds(Math.Clamp(_settings.TimeoutSeconds, 1, 300))
             };
 
-            if (!string.IsNullOrWhiteSpace(_settings.ApiToken))
+            if (_oneOffice is null && !string.IsNullOrWhiteSpace(_settings.ApiToken))
             {
                 httpClient.DefaultRequestHeaders.Authorization =
                     new AuthenticationHeaderValue("Bearer", _settings.ApiToken);
             }
 
-            var payload = new
+            using var content = _oneOffice?.CreateContent(device, logs, JsonOptions) ?? CreateLegacyContent(device, logs);
+            if (_oneOffice is not null)
             {
-                device_id = device.DeviceId,
-                store_code = device.StoreCode,
-                logs = logs.Select(log => new
+                var store = _store ?? new AttendanceSyncStore();
+                if (_store is null)
                 {
-                    employee_code = log.EmployeeCode,
-                    punch_time = DateTimeText.Format(log.PunchTime),
-                    verify_type = log.VerifyType
-                }).ToArray()
-            };
+                    store.Initialize();
+                }
 
-            var json = JsonSerializer.Serialize(payload, JsonOptions);
-            using var content = new StringContent(json, Encoding.UTF8, "application/json");
-            using var response = await httpClient.PostAsync(uri, content, cancellationToken);
+                await store.WaitForOneOfficeRequestSlotAsync(cancellationToken);
+            }
+
+            using var response = await httpClient.PostAsync(_oneOffice?.Endpoint ?? uri, content, cancellationToken);
+            if (_oneOffice is not null && !response.IsSuccessStatusCode)
+            {
+                return ApiSyncResult.Fail($"1Office trả HTTP {(int)response.StatusCode}. Kiểm tra URL và mã bảo mật.");
+            }
+
             var responseText = await response.Content.ReadAsStringAsync(cancellationToken);
 
             if (!response.IsSuccessStatusCode)
             {
                 return ApiSyncResult.Fail($"HTTP {(int)response.StatusCode}: {responseText}");
+            }
+
+            if (_oneOffice is not null)
+            {
+                return _oneOffice.ParseResponse(responseText, logs.Count);
             }
 
             var result = JsonSerializer.Deserialize<ApiSyncResult>(responseText, JsonOptions);
@@ -105,9 +125,25 @@ public sealed class AttendanceApiClient
         {
             return ApiSyncResult.Fail("API timeout.");
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return ApiSyncResult.Fail(ex.Message);
+            return ApiSyncResult.Fail(_oneOffice?.Redact(ex.Message) ?? ex.Message);
         }
+    }
+
+    private static HttpContent CreateLegacyContent(Device device, IReadOnlyList<AttendancePunch> logs)
+    {
+        var payload = new
+        {
+            device_id = device.DeviceId,
+            store_code = device.StoreCode,
+            logs = logs.Select(log => new
+            {
+                employee_code = log.EmployeeCode,
+                punch_time = DateTimeText.Format(log.PunchTime),
+                verify_type = log.VerifyType
+            }).ToArray()
+        };
+        return new StringContent(JsonSerializer.Serialize(payload, JsonOptions), Encoding.UTF8, "application/json");
     }
 }

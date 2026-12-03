@@ -10,6 +10,8 @@ public sealed class ApiSyncResult
 
     public int Failed { get; init; }
 
+    internal int Acknowledged { get; init; }
+
     public string Error { get; init; } = string.Empty;
 
     public string Message { get; init; } = string.Empty;

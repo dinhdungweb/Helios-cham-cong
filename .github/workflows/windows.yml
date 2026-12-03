@@ -1,0 +1,86 @@
+name: Windows build
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-smoke-test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Publish (win-x86, self-contained, single file)
+        run: >
+          dotnet publish src/Helios.Attendance.App/Helios.Attendance.App.csproj
+          -c Release -r win-x86 --self-contained true
+          -p:PublishSingleFile=true -p:DebugType=none
+          -o publish/hoffice
+
+      - name: Smoke test - launch the app and check it stays up
+        shell: pwsh
+        run: |
+          # Place the exe where the app expects its installed copy, so it opens straight into the main window.
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\HOFFICE'
+          New-Item -ItemType Directory -Force $installDir | Out-Null
+          Copy-Item publish/hoffice/* $installDir -Recurse -Force
+          $exe = Join-Path $installDir 'HeliosAttendanceSync.exe'
+
+          $process = Start-Process $exe -WorkingDirectory $installDir -PassThru
+          Start-Sleep -Seconds 25
+
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+          $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+          $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+          New-Item -ItemType Directory -Force smoke | Out-Null
+          $bitmap.Save((Join-Path (Get-Location) 'smoke/screen.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+
+          $logs = @(
+            Get-ChildItem "$env:ProgramData\HELIOS Attendance Sync\logs" -Filter 'hoffice-errors-*.log' -ErrorAction SilentlyContinue
+            Get-ChildItem $env:TEMP -Filter 'hoffice-errors-*.log' -ErrorAction SilentlyContinue
+          )
+          foreach ($log in $logs) {
+            Copy-Item $log.FullName smoke/
+            Write-Host "::group::$($log.Name)"; Get-Content $log.FullName; Write-Host '::endgroup::'
+          }
+
+          $process.Refresh()
+          if ($process.HasExited) {
+            Write-Host "::error::App exited during startup (exit code $($process.ExitCode))."
+            exit 1
+          }
+          if ($logs.Count -gt 0) {
+            Write-Host '::error::App logged errors during startup.'
+            Stop-Process $process -Force
+            exit 1
+          }
+
+          Write-Host "App is running. Window title: '$($process.MainWindowTitle)'"
+          Stop-Process $process -Force
+
+      - name: Upload screenshot and error logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test
+          path: smoke/
+          if-no-files-found: ignore
+
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path publish/hoffice/* -DestinationPath HOFFICE-win-x86.zip
+
+      - name: Upload HOFFICE-win-x86.zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: HOFFICE-win-x86
+          path: HOFFICE-win-x86.zip

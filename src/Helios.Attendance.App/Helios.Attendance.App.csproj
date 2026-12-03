@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Helios.Attendance.Core\Helios.Attendance.Core.csproj" />
+    <Compile Include="../Helios.Attendance.Presentation/AttendancePalette.cs" Link="AttendancePalette.cs" />
+    <Compile Include="../Helios.Attendance.Presentation/OverviewAction.cs" Link="OverviewAction.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -28,6 +30,8 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Single-file publish embeds native DLLs too, so the exe runs on its own (e.g. opened straight from the ZIP). -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
 </Project>

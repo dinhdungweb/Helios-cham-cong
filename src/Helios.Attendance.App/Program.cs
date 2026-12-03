@@ -9,11 +9,20 @@ namespace Helios.Attendance.App;
 static class Program
 {
     [STAThread]
-    static async Task Main(string[] args)
+    // Keep Main synchronous: with async Main the compiler-generated entry point drops [STAThread],
+    // and WinForms (dialogs, COM, clipboard) needs a single-threaded apartment.
+    static void Main(string[] args)
     {
         if (args.Any(arg => string.Equals(arg, "--install-service", StringComparison.OrdinalIgnoreCase)))
         {
             RunServiceInstall();
+            return;
+        }
+
+        var installAppIndex = Array.FindIndex(args, arg => string.Equals(arg, "--install-app", StringComparison.OrdinalIgnoreCase));
+        if (installAppIndex >= 0 && installAppIndex + 1 < args.Length)
+        {
+            RunAppInstall(args[installAppIndex + 1]);
             return;
         }
 
@@ -43,7 +52,7 @@ static class Program
 
         if (args.Any(arg => string.Equals(arg, "--service", StringComparison.OrdinalIgnoreCase)))
         {
-            await RunServiceAsync(args);
+            RunServiceAsync(args).GetAwaiter().GetResult();
             return;
         }
 
@@ -52,10 +61,159 @@ static class Program
 
     private static void RunGui()
     {
+        var instance = new Mutex(true, @"Local\HOFFICE.AttendanceSync.App", out var isFirstInstance);
+        if (!isFirstInstance)
+        {
+            instance.Dispose();
+            ApplicationConfiguration.Initialize();
+            ActivateRunningInstance();
+            if (!AppInstaller.IsRunningInstalled())
+            {
+                MessageBox.Show(
+                    "HOFFICE đang mở. Đóng cửa sổ HOFFICE rồi mở lại file này để cài hoặc cập nhật.",
+                    "HOFFICE", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+
+            return;
+        }
+
+        using var _ = instance;
+
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => ReportUiError(e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            WriteCrashLog(e.ExceptionObject as Exception ?? new Exception($"{e.ExceptionObject}"));
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            WriteCrashLog(e.Exception);
+            e.SetObserved();
+        };
+
         ApplicationConfiguration.Initialize();
-        AppRegistration.RegisterForCurrentUser();
-        Application.Run(new MainForm());
+        if (!AppInstaller.IsRunningInstalled() && AppInstaller.OfferInstall())
+        {
+            instance.ReleaseMutex();
+            AppInstaller.LaunchInstalled();
+            return;
+        }
+
+        try
+        {
+            AppRegistration.RegisterForCurrentUser();
+            AppInstaller.EnsureShortcuts();
+        }
+        catch (Exception ex)
+        {
+            WriteCrashLog(ex);
+        }
+
+        try
+        {
+            Application.Run(new MainForm());
+        }
+        catch (Exception ex)
+        {
+            var logPath = WriteCrashLog(ex);
+            var detail = logPath is null ? string.Empty : $"\n\nChi tiết đã lưu tại:\n{logPath}";
+            MessageBox.Show(
+                $"HOFFICE không khởi động được.\n\n{ex.GetType().Name}: {ex.Message}{detail}",
+                "HOFFICE",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+        }
     }
+
+    private static bool _showingUiError;
+
+    private static void ReportUiError(Exception ex)
+    {
+        var logPath = WriteCrashLog(ex);
+        if (_showingUiError)
+        {
+            return;
+        }
+
+        _showingUiError = true;
+        try
+        {
+            var detail = logPath is null ? string.Empty : $"\n\nChi tiết đã lưu tại:\n{logPath}";
+            MessageBox.Show(
+                $"Có lỗi xảy ra nhưng app vẫn tiếp tục chạy.\n\n{ex.Message}{detail}",
+                "HOFFICE",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            _showingUiError = false;
+        }
+    }
+
+    private static string? WriteCrashLog(Exception ex)
+    {
+        var entry = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}{Environment.NewLine}{Environment.NewLine}";
+        var fileName = $"hoffice-errors-{DateTime.Now:yyyyMMdd}.log";
+        // Fall back to the user's temp folder when the shared data folder is not writable.
+        foreach (var directory in new[] { AppPaths.LogDirectory, Path.GetTempPath() })
+        {
+            try
+            {
+                Directory.CreateDirectory(directory);
+                var path = Path.Combine(directory, fileName);
+                File.AppendAllText(path, entry);
+                return path;
+            }
+            catch
+            {
+                // Try the next location.
+            }
+        }
+
+        return null;
+    }
+
+    private static void RunAppInstall(string installDirectory)
+    {
+        try
+        {
+            AppInstaller.InstallWithService(installDirectory);
+            Environment.Exit(0);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Không cài được HOFFICE", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Environment.Exit(1);
+        }
+    }
+
+    private static bool ActivateRunningInstance()
+    {
+        using var current = System.Diagnostics.Process.GetCurrentProcess();
+        foreach (var process in System.Diagnostics.Process.GetProcessesByName(current.ProcessName))
+        {
+            using (process)
+            {
+                if (process.Id == current.Id || process.SessionId != current.SessionId || process.MainWindowHandle == IntPtr.Zero)
+                {
+                    continue;
+                }
+
+                ShowWindow(process.MainWindowHandle, SwRestore);
+                SetForegroundWindow(process.MainWindowHandle);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private const int SwRestore = 9;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
 
     private static async Task RunServiceAsync(string[] args)
     {

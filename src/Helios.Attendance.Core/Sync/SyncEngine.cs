@@ -40,11 +40,16 @@ public sealed class SyncEngine
 
     public async Task<SyncRunResult> PollDevicesAsync(
         CancellationToken cancellationToken,
-        Action<string>? progress = null)
+        Action<string>? progress = null,
+        Func<Device, bool>? isPollable = null)
     {
         _store.Initialize();
 
         var devices = _store.GetDevices(activeOnly: true);
+        if (isPollable is not null)
+        {
+            devices = devices.Where(isPollable).ToArray();
+        }
         if (devices.Count == 0)
         {
             progress?.Invoke("Chua co thiet bi active.");
@@ -134,29 +139,63 @@ public sealed class SyncEngine
         };
     }
 
-    public async Task<SyncRunResult> PushPendingAsync(
-        CancellationToken cancellationToken,
-        Action<string>? progress = null)
+    public Task<SyncRunResult> PushPendingAsync(
+        CancellationToken cancellationToken, Action<string>? progress = null) =>
+        PushPendingCoreAsync(null, cancellationToken, progress);
+
+    public Task<SyncRunResult> PushPendingLogAsync(
+        int pendingId, CancellationToken cancellationToken, Action<string>? progress = null) =>
+        PushPendingCoreAsync(pendingId, cancellationToken, progress);
+
+    private async Task<SyncRunResult> PushPendingCoreAsync(
+        int? pendingId, CancellationToken cancellationToken, Action<string>? progress)
     {
         _store.Initialize();
-
-        var devices = _store.GetDevices(activeOnly: true);
-        if (devices.Count == 0)
+        using var pendingChange = _store.TryAcquirePendingChange();
+        if (pendingChange is null)
         {
-            progress?.Invoke("Chua co thiet bi active.");
-            return new SyncRunResult
-            {
-                Success = true,
-                Message = "Chua co thiet bi active."
-            };
+            return new SyncRunResult { Message = "Một lượt đẩy hoặc sửa log khác đang chạy.", PendingCreated = _store.GetPendingLogCount() };
         }
 
-        var apiClient = new AttendanceApiClient(_store.GetApiSettings());
+        var apiClient = new AttendanceApiClient(_store.GetApiSettings(), _store);
+        if (apiClient.OneOfficeDestination is { } destination)
+        {
+            _store.RemoveAcknowledgedOneOfficeLogs(destination, pendingId);
+        }
+
+        IReadOnlyList<Device> devices;
+        PendingLog? selected = null;
+        if (pendingId is int id)
+        {
+            selected = _store.GetPendingLog(id);
+            if (selected is null)
+            {
+                return new SyncRunResult { Message = "Log đã được xử lý hoặc không còn trong hàng đợi.", PendingCreated = _store.GetPendingLogCount() };
+            }
+
+            var device = _store.GetDeviceByDeviceId(selected.DeviceId);
+            if (device?.IsActive != true)
+            {
+                return new SyncRunResult { Message = "Thiết bị của log chưa được kích hoạt.", PendingCreated = _store.GetPendingLogCount() };
+            }
+
+            devices = [device];
+        }
+        else
+        {
+            devices = _store.GetDevices(activeOnly: true);
+            if (devices.Count == 0)
+            {
+                return new SyncRunResult { Success = true, Message = "Chưa có thiết bị đang hoạt động." };
+            }
+        }
+
         var totalSent = 0;
         var totalInserted = 0;
         var totalDuplicated = 0;
         var totalFailed = 0;
         var allSucceeded = true;
+        var failureMessage = string.Empty;
 
         foreach (var device in devices)
         {
@@ -176,8 +215,11 @@ public sealed class SyncEngine
 
                 while (true)
                 {
-                    var pendingResult = await SendPendingAsync(device, apiClient, cancellationToken, progress);
-                    if (pendingResult.Attempted == 0)
+                    var pending = selected is not null
+                        ? new[] { selected }
+                        : _store.GetPendingLogsByDevice(device.DeviceId,
+                            Math.Min(_store.GetPushBatchSize(), apiClient.MaxBatchSize));
+                    if (pending.Count == 0)
                     {
                         if (!attemptedAny)
                         {
@@ -187,6 +229,7 @@ public sealed class SyncEngine
                         break;
                     }
 
+                    var pendingResult = await SendPendingAsync(device, apiClient, pending, cancellationToken, progress);
                     attemptedAny = true;
                     deviceSent += pendingResult.Sent;
                     deviceInserted += pendingResult.Inserted;
@@ -202,15 +245,15 @@ public sealed class SyncEngine
                         break;
                     }
 
+                    if (selected is not null)
+                    {
+                        break;
+                    }
+
                     cancellationToken.ThrowIfCancellationRequested();
                 }
-
-                if (status == "success" && attemptedAny)
-                {
-                    _store.MarkDeviceSuccess(device.DeviceId, DateTimeText.Now());
-                }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 allSucceeded = false;
                 status = "error";
@@ -236,6 +279,11 @@ public sealed class SyncEngine
                     ErrorMessage = errorMessage
                 });
 
+                if (errorMessage.Length != 0)
+                {
+                    failureMessage = errorMessage;
+                }
+
                 totalSent += deviceSent;
                 totalInserted += deviceInserted;
                 totalDuplicated += deviceDuplicated;
@@ -255,44 +303,59 @@ public sealed class SyncEngine
             TotalFailed = totalFailed,
             PendingCreated = remainingPending,
             Success = allSucceeded,
-            Message = allSucceeded ? "Day du lieu hoan tat." : "Day du lieu xong nhung co loi can kiem tra."
+            Message = allSucceeded ? "Đã đẩy dữ liệu." : failureMessage
         };
     }
 
     private async Task<PendingSendResult> SendPendingAsync(
         Device device,
         AttendanceApiClient apiClient,
+        IReadOnlyList<PendingLog> pending,
         CancellationToken cancellationToken,
         Action<string>? progress)
     {
-        var pending = _store.GetPendingLogsByDevice(device.DeviceId, _store.GetPushBatchSize());
-        if (pending.Count == 0)
-        {
-            return new PendingSendResult();
-        }
-
         progress?.Invoke($"{device.DeviceId}: day {pending.Count} log cho len server.");
         var punches = pending.Select(item => item.ToPunch()).ToArray();
         var result = await apiClient.SendAsync(device, punches, cancellationToken);
-        ApplyApiErrors(device, punches, result);
+        ApplyApiErrors(device, result);
 
         if (!result.Success)
         {
             _store.MarkPendingLogsFailed(pending.Select(item => item.Id), result.Message);
             return new PendingSendResult
             {
-                Attempted = pending.Count,
                 Success = false,
                 Message = result.Message,
-                Failed = pending.Count,
-                PendingCreated = pending.Count
+                Failed = pending.Count
             };
         }
 
+        if (apiClient.OneOfficeDestination is { } destination && result.Acknowledged == pending.Count)
+        {
+            _store.AcknowledgeOneOfficeLogs(destination, pending);
+            return new PendingSendResult { Sent = result.Acknowledged };
+        }
+
+        var errors = result.Errors ?? [];
         var failedIds = pending
-            .Where(item => result.Errors.Any(error => MatchesError(item.ToPunch(), error)))
+            .Where(item => errors.Any(error => MatchesError(item.ToPunch(), error)))
             .Select(item => item.Id)
             .ToArray();
+
+        if (result.Inserted < 0 || result.Duplicated < 0 ||
+            result.Failed != errors.Count || result.Failed != failedIds.Length ||
+            (long)result.Inserted + result.Duplicated + result.Failed != pending.Count)
+        {
+            const string message = "Số lượng và chi tiết trong phản hồi API không khớp với lô đã gửi.";
+            _store.MarkPendingLogsFailed(pending.Select(item => item.Id), message);
+            _store.InsertAppError("API_ERROR", device.DeviceId, message);
+            return new PendingSendResult
+            {
+                Success = false,
+                Message = message,
+                Failed = pending.Count
+            };
+        }
 
         var sentIds = pending
             .Select(item => item.Id)
@@ -304,20 +367,18 @@ public sealed class SyncEngine
 
         return new PendingSendResult
         {
-            Attempted = pending.Count,
             Success = failedIds.Length == 0,
             Message = failedIds.Length == 0 ? string.Empty : "API tra loi mapping/du lieu.",
             Sent = result.Inserted + result.Duplicated,
             Inserted = result.Inserted,
             Duplicated = result.Duplicated,
-            Failed = result.Failed,
-            PendingCreated = failedIds.Length
+            Failed = result.Failed
         };
     }
 
-    private void ApplyApiErrors(Device device, IReadOnlyList<AttendancePunch> batch, ApiSyncResult result)
+    private void ApplyApiErrors(Device device, ApiSyncResult result)
     {
-        foreach (var error in result.Errors)
+        foreach (var error in result.Errors ?? [])
         {
             var message = string.IsNullOrWhiteSpace(error.Message)
                 ? error.ErrorType
@@ -360,8 +421,6 @@ public sealed class SyncEngine
 
     private sealed class PendingSendResult
     {
-        public int Attempted { get; init; }
-
         public bool Success { get; init; } = true;
 
         public string Message { get; init; } = string.Empty;
@@ -374,6 +433,5 @@ public sealed class SyncEngine
 
         public int Failed { get; init; }
 
-        public int PendingCreated { get; init; }
     }
 }
